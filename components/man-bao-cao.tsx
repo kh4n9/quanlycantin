@@ -229,15 +229,21 @@ export function ManBaoCao() {
       {
         ten: "Mặt hàng",
         tieuDeCot: ["Mã", "Tên mặt hàng", "ĐVT", "Số phiếu", "Số can phạm", "Số lượng đã bán", "Doanh thu"],
-        dong: du.theoHang.map((h) => [
-          h.ma,
-          h.ten,
-          h.donViTinh,
-          h.soPhieu,
-          h.soCanPham,
-          h.soLuong,
-          h.doanhThu,
-        ]),
+        dong: [
+          ...du.theoHang.map((h) => [
+            h.ma,
+            h.ten,
+            h.donViTinh,
+            h.soPhieu,
+            h.soCanPham,
+            h.soLuong,
+            h.doanhThu,
+          ]),
+          // Dòng tổng chỉ cộng số lượng và doanh thu. Số phiếu và số can phạm
+          // không cộng theo cột được (một phiếu mua nhiều món sẽ bị đếm trùng),
+          // nên để trống — hai con số tổng quát nằm ở trang "Tổng quan".
+          ["", "TỔNG CỘNG", "", null, null, du.tongQuan.soLuongHang, du.tongQuan.doanhThu],
+        ],
         cotTien: [6],
         doRong: [14, 32, 10, 10, 13, 18, 18],
       },

@@ -12,6 +12,7 @@ import { ManDangNhap } from "./man-dang-nhap";
 import { ManKiemPhieu } from "./man-kiem-phieu";
 import { ManMatHang } from "./man-mat-hang";
 import { ManNhatKy } from "./man-nhat-ky";
+import { ManPhatHang } from "./man-phat-hang";
 import { HopDoiMatKhau, ManTaiKhoan } from "./man-tai-khoan";
 import { HopXemTruocPhieu, ManPhieuBan } from "./man-phieu-ban";
 import { Logo } from "./logo";
@@ -27,7 +28,17 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
-type Khoa = "ban" | "phieu" | "kiem" | "mathang" | "canpham" | "baocao" | "nhatky" | "taikhoan" | "cai";
+type Khoa =
+  | "ban"
+  | "phieu"
+  | "kiem"
+  | "phat"
+  | "mathang"
+  | "canpham"
+  | "baocao"
+  | "nhatky"
+  | "taikhoan"
+  | "cai";
 
 type Muc = {
   khoa: Khoa;
@@ -63,6 +74,14 @@ const MUC: Muc[] = [
     icon: "check",
     moTa: "Rà soát lại số lượng từng phiếu, đánh dấu đã kiểm",
     quyen: "kiem_phieu",
+  },
+  {
+    khoa: "phat",
+    nhan: "Phát hàng",
+    tenNgan: "Phát",
+    icon: "in",
+    moTa: "Tích chọn loại hàng cần phát trong kỳ, sắp xếp và in danh sách đem đi phát",
+    quyen: "xem_bao_cao",
   },
   {
     khoa: "mathang",
@@ -508,6 +527,7 @@ function Khung() {
                   {mucHienTai === "ban" && coQuyen("ban_hang") && <ManBanHang />}
                   {mucHienTai === "phieu" && coQuyen("xem_phieu") && <ManPhieuBan onSangBanHang={() => chonMuc("ban")} />}
                   {mucHienTai === "kiem" && coQuyen("kiem_phieu") && <ManKiemPhieu />}
+                  {mucHienTai === "phat" && coQuyen("xem_bao_cao") && <ManPhatHang />}
                   {mucHienTai === "mathang" && coQuyen("quan_ly_mat_hang") && <ManMatHang />}
                   {mucHienTai === "canpham" && coQuyen("xem_can_pham") && <ManCanPham />}
                   {mucHienTai === "baocao" && coQuyen("xem_bao_cao") && <ManBaoCao />}

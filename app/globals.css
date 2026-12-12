@@ -332,10 +332,12 @@ input[type="number"] {
 }
 
 /* ---------- In ấn ----------
-   Có hai thứ in được: phiếu bán (#print-area) và danh sách hàng còn thiếu
-   (#print-thieu). Khi in, thân trang mang class "in-thieu" để chọn in cái nào. */
+   Có ba thứ in được: phiếu bán (#print-area), danh sách hàng còn thiếu
+   (#print-thieu) và danh sách phát hàng (#print-phat). Khi in, thân trang mang
+   class "in-thieu" hoặc "in-phat" để chọn in cái nào. */
 #print-area,
-#print-thieu {
+#print-thieu,
+#print-phat {
   display: none;
 }
 
@@ -346,11 +348,21 @@ input[type="number"] {
   body {
     background: #fff;
   }
-  body:not(.in-thieu) #print-area {
+  body:not(.in-thieu):not(.in-phat) #print-area {
     display: block !important;
   }
   body.in-thieu #print-thieu {
     display: block !important;
+  }
+  body.in-phat #print-phat {
+    display: block !important;
+  }
+  /* Danh sách phát có thể dài: lặp lại dòng tiêu đề và đừng cắt đôi một dòng */
+  #print-phat .phieu-in thead {
+    display: table-header-group;
+  }
+  #print-phat .phieu-in tr {
+    break-inside: avoid;
   }
   @page {
     size: A4;
