@@ -39,13 +39,14 @@ npm start
 | **Bán hàng** | Nhập thông tin can phạm → nhập số lượng từng mặt hàng → lưu phiếu và in |
 | **Phiếu bán** | Tra cứu theo ngày, **sửa** lại, xem và in lại phiếu đã lập; **thùng rác** |
 | **Kiểm phiếu** | Rà soát số lượng từng phiếu và đánh dấu đã kiểm |
+| **Phát hàng** | Tích chọn loại hàng cần phát trong kỳ, sắp xếp và in danh sách đem đi phát |
 | **Mặt hàng** | Danh mục mặt hàng, đơn vị tính, giá bán, **tắt/bật bán** |
 | **Can phạm** | Lịch sử mua hàng, chi tiêu và mặt hàng thường mua của từng can phạm |
 | **Báo cáo** | Số phiếu, số lượng hàng, mặt hàng và can phạm mua nhiều; xuất Excel |
 | **Tài khoản** | Tạo tài khoản, gán vai trò mẫu hoặc bật/tắt từng quyền, đặt lại mật khẩu |
 | **Cài đặt** | Tên đơn vị in trên phiếu, sao lưu, nạp/xoá dữ liệu |
 
-Bấm `Alt + 1…8` để chuyển nhanh giữa các màn hình đang được phép dùng. Địa chỉ
+Bấm `Alt + 1…9` để chuyển nhanh giữa các màn hình đang được phép dùng. Địa chỉ
 trang nhớ màn hình đang mở (ví dụ `http://localhost:3000/#phieu`).
 
 ## Nhập liệu nhanh ở màn hình Bán hàng
@@ -100,6 +101,7 @@ phiếu, Chỉ xem) rồi tinh chỉnh từng quyền nếu cần:
 | Lập phiếu bán | Tạo phiếu bán mới |
 | Sửa phiếu bán | Sửa nội dung phiếu đã lập |
 | Kiểm phiếu | Rà soát số lượng và đánh dấu phiếu đã kiểm |
+| Phát hàng | Tích chọn mặt hàng cần phát và in danh sách đem đi phát |
 | Xoá phiếu bán | Xoá phiếu khỏi hệ thống |
 | Quản lý mặt hàng | Thêm, sửa, xoá, tắt/bật bán mặt hàng |
 | Xem can phạm | Tra cứu lịch sử mua hàng và mặt hàng thường mua của can phạm |

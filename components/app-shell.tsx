@@ -81,7 +81,7 @@ const MUC: Muc[] = [
     tenNgan: "Phát",
     icon: "in",
     moTa: "Tích chọn loại hàng cần phát trong kỳ, sắp xếp và in danh sách đem đi phát",
-    quyen: "xem_bao_cao",
+    quyen: "phat_hang",
   },
   {
     khoa: "mathang",
@@ -527,7 +527,7 @@ function Khung() {
                   {mucHienTai === "ban" && coQuyen("ban_hang") && <ManBanHang />}
                   {mucHienTai === "phieu" && coQuyen("xem_phieu") && <ManPhieuBan onSangBanHang={() => chonMuc("ban")} />}
                   {mucHienTai === "kiem" && coQuyen("kiem_phieu") && <ManKiemPhieu />}
-                  {mucHienTai === "phat" && coQuyen("xem_bao_cao") && <ManPhatHang />}
+                  {mucHienTai === "phat" && coQuyen("phat_hang") && <ManPhatHang />}
                   {mucHienTai === "mathang" && coQuyen("quan_ly_mat_hang") && <ManMatHang />}
                   {mucHienTai === "canpham" && coQuyen("xem_can_pham") && <ManCanPham />}
                   {mucHienTai === "baocao" && coQuyen("xem_bao_cao") && <ManBaoCao />}

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { yeuCau } from "@/lib/auth";
+import { loiKhongCoQuyen, yeuCau } from "@/lib/auth";
 import { khoiTao, layPhieuBan } from "@/lib/db";
 import { conThieu } from "@/lib/thieu-hang";
 import type { Order } from "@/lib/types";
@@ -123,8 +123,13 @@ function soNgay(tu: string, den: string): number | null {
 export async function GET(req: Request) {
   try {
     await khoiTao();
-    const kq = await yeuCau("xem_bao_cao");
+    const kq = await yeuCau();
     if ("res" in kq) return kq.res;
+    // Màn Phát hàng dựng danh sách từ chính số liệu báo cáo, nên quyền Phát
+    // hàng cũng được đọc route này dù không có quyền Xem báo cáo.
+    if (!kq.nd.quyen.includes("xem_bao_cao") && !kq.nd.quyen.includes("phat_hang")) {
+      return loiKhongCoQuyen("xem_bao_cao");
+    }
 
     const url = new URL(req.url);
     const tu = url.searchParams.get("tu") || "";

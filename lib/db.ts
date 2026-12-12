@@ -61,6 +61,7 @@ async function chayKhoiTao(): Promise<void> {
   ]);
 
   await taoQuanTriDauTien();
+  await capQuyenPhatHangCu();
   await chuyenDuLieuTuFileJson();
   // Đánh số bù cho phiếu cũ không được phép chặn cả ứng dụng: lỗi ở đây chỉ ghi
   // log và để lần khởi động sau làm tiếp.
@@ -99,6 +100,36 @@ async function taoQuanTriDauTien(): Promise<void> {
     createdAt: new Date().toISOString(),
   });
   console.log("[db] Đã tạo tài khoản quản trị mặc định: admin / admin");
+}
+
+/**
+ * Cấp quyền Phát hàng cho tài khoản cũ — chạy đúng một lần.
+ *
+ * Trước khi tách thành quyền riêng, màn Phát hàng nằm sau quyền Xem báo cáo.
+ * Những ai đã xem được báo cáo vẫn giữ nguyên khả năng in danh sách phát. Có
+ * mốc trong bảng cấu hình để không cấp lại sau khi quản trị viên chủ động bỏ.
+ */
+async function capQuyenPhatHangCu(): Promise<void> {
+  const db = await getDb();
+  const moc = { khoa: "da_cap_quyen_phat_hang" };
+  if (await db.collection(COL.cauHinh).findOne(moc)) return;
+
+  const kq = await db
+    .collection(COL.nguoiDung)
+    .updateMany(
+      { $and: [{ quyen: "xem_bao_cao" }, { quyen: { $ne: "phat_hang" } }] },
+      { $addToSet: { quyen: "phat_hang" } },
+    );
+  await db
+    .collection(COL.cauHinh)
+    .updateOne(
+      moc,
+      { $setOnInsert: { ...moc, luc: new Date().toISOString() } },
+      { upsert: true },
+    );
+  if (kq.modifiedCount > 0) {
+    console.log(`[db] Đã cấp quyền Phát hàng cho ${kq.modifiedCount} tài khoản cũ`);
+  }
 }
 
 /**

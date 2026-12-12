@@ -4,6 +4,7 @@ export const TEN_QUYEN = {
   ban_hang: "Lập phiếu bán",
   sua_phieu: "Sửa phiếu bán",
   kiem_phieu: "Kiểm phiếu",
+  phat_hang: "Phát hàng",
   xoa_phieu: "Xoá phiếu bán",
   quan_ly_mat_hang: "Quản lý mặt hàng",
   xem_can_pham: "Xem can phạm",
@@ -22,6 +23,7 @@ export const MO_TA_QUYEN: Record<Quyen, string> = {
   ban_hang: "Lập phiếu bán mới cho can phạm",
   sua_phieu: "Sửa nội dung phiếu bán đã lập",
   kiem_phieu: "Rà soát lại số lượng, đánh dấu phiếu đã kiểm",
+  phat_hang: "Tích chọn mặt hàng cần phát và in danh sách đem đi phát",
   xoa_phieu: "Xoá phiếu bán khỏi hệ thống",
   quan_ly_mat_hang: "Thêm, sửa, xoá và tắt/bật bán mặt hàng",
   xem_can_pham: "Tra cứu can phạm, lịch sử mua hàng và mặt hàng thường mua",
@@ -33,7 +35,7 @@ export const MO_TA_QUYEN: Record<Quyen, string> = {
 
 /** Quyền gom theo nhóm để hiển thị cho dễ đọc. */
 export const NHOM_QUYEN: { nhom: string; quyen: Quyen[] }[] = [
-  { nhom: "Phiếu bán", quyen: ["xem_phieu", "ban_hang", "sua_phieu", "kiem_phieu", "xoa_phieu"] },
+  { nhom: "Phiếu bán", quyen: ["xem_phieu", "ban_hang", "sua_phieu", "kiem_phieu", "phat_hang", "xoa_phieu"] },
   { nhom: "Tra cứu và báo cáo", quyen: ["xem_can_pham", "xem_bao_cao"] },
   { nhom: "Danh mục", quyen: ["quan_ly_mat_hang"] },
   { nhom: "Hệ thống", quyen: ["xem_nhat_ky", "sua_cai_dat", "quan_ly_tai_khoan"] },
@@ -131,6 +133,7 @@ const VAI_TRO_GOC: VaiTro[] = [
       "ban_hang",
       "sua_phieu",
       "kiem_phieu",
+      "phat_hang",
       "xoa_phieu",
       "quan_ly_mat_hang",
       "xem_can_pham",
@@ -154,8 +157,8 @@ const VAI_TRO_GOC: VaiTro[] = [
   {
     ma: "chi_xem",
     ten: "Chỉ xem",
-    moTa: "Xem phiếu, can phạm và báo cáo, không sửa gì",
-    quyen: ["xem_phieu", "xem_can_pham", "xem_bao_cao"],
+    moTa: "Xem phiếu, can phạm và báo cáo, in danh sách phát, không sửa gì",
+    quyen: ["xem_phieu", "xem_can_pham", "xem_bao_cao", "phat_hang"],
   },
 ];
 
