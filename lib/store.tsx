@@ -33,7 +33,19 @@ type StoreValue = {
 
 const StoreContext = createContext<StoreValue | null>(null);
 
-export function StoreProvider({ children }: { children: ReactNode }) {
+const khongNap = async () => {};
+
+export function StoreProvider({
+  children,
+  coPhien = true,
+}: {
+  children: ReactNode;
+  /**
+   * Trình duyệt có cookie phiên hay không (xác định sẵn ở máy chủ). Không có
+   * cookie thì mở thẳng màn đăng nhập, không cần chờ gọi `/api/auth/toi`.
+   */
+  coPhien?: boolean;
+}) {
   const [nguoiDung, setNguoiDung] = useState<NguoiDungCongKhai | null>(null);
   const [settings, setSettings] = useState<Settings>({
     tenDonVi: "",
@@ -43,7 +55,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     mauIn: MAU_IN_MAC_DINH,
     mauInThieu: MAU_IN_THIEU_MAC_DINH,
   });
-  const [dangKhoiDong, setDangKhoiDong] = useState(true);
+  const [dangKhoiDong, setDangKhoiDong] = useState(coPhien);
   const [loi, setLoi] = useState("");
 
   const napLai = useCallback(async () => {
@@ -81,8 +93,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setCoDuLieuChuaLuu(dirty);
   }, []);
 
-  // Kiểm tra phiên đăng nhập một lần khi mở ứng dụng
-  useNap(napLai);
+  // Kiểm tra phiên đăng nhập một lần khi mở ứng dụng (chỉ khi có cookie phiên)
+  useNap(coPhien ? napLai : khongNap);
 
   const value = useMemo<StoreValue>(
     () => ({

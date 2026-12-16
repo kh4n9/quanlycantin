@@ -3,12 +3,12 @@ import { promisify } from "node:util";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { COL, KHONG_LAY_ID, getDb } from "./mongo";
+import { COOKIE_PHIEN } from "./phien";
 import { TEN_QUYEN, chuanHoaQuyen, type Quyen } from "./quyen";
 import type { NguoiDung, NguoiDungCongKhai } from "./types";
 
 const scryptAsync = promisify(scrypt);
 
-const TEN_COOKIE = "phien";
 const HAN_PHIEN_MS = 7 * 24 * 60 * 60 * 1000; // 7 ngày
 
 /* --------------------------- Mật khẩu --------------------------- */
@@ -83,7 +83,7 @@ async function docPhien(token: string): Promise<{ uid: string } | null> {
 export async function moPhien(uid: string): Promise<void> {
   const token = await kyPhien(uid);
   const kho = await cookies();
-  kho.set(TEN_COOKIE, token, {
+  kho.set(COOKIE_PHIEN, token, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
@@ -94,7 +94,7 @@ export async function moPhien(uid: string): Promise<void> {
 
 export async function dongPhien(): Promise<void> {
   const kho = await cookies();
-  kho.delete(TEN_COOKIE);
+  kho.delete(COOKIE_PHIEN);
 }
 
 /* --------------------------- Người dùng --------------------------- */
@@ -140,7 +140,7 @@ export function chuanHoaNguoiDung(doc: Record<string, unknown>): NguoiDung {
 /** Người dùng của phiên hiện tại, null nếu chưa đăng nhập. */
 export async function nguoiDungHienTai(): Promise<NguoiDung | null> {
   const kho = await cookies();
-  const token = kho.get(TEN_COOKIE)?.value;
+  const token = kho.get(COOKIE_PHIEN)?.value;
   if (!token) return null;
   const phien = await docPhien(token);
   if (!phien) return null;

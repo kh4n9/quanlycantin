@@ -1,22 +1,28 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { apiClient } from "@/lib/client";
 import { vaiTroCua, type Quyen } from "@/lib/quyen";
 import { StoreProvider, useStore } from "@/lib/store";
-import { ManBanHang } from "./man-ban-hang";
-import { ManBaoCao } from "./man-bao-cao";
-import { ManCaiDat } from "./man-cai-dat";
-import { ManCanPham } from "./man-can-pham";
 import { ManDangNhap } from "./man-dang-nhap";
-import { ManKiemPhieu } from "./man-kiem-phieu";
-import { ManMatHang } from "./man-mat-hang";
-import { ManNhatKy } from "./man-nhat-ky";
-import { ManPhatHang } from "./man-phat-hang";
-import { HopDoiMatKhau, ManTaiKhoan } from "./man-tai-khoan";
-import { HopXemTruocPhieu, ManPhieuBan } from "./man-phieu-ban";
 import { Logo } from "./logo";
 import { PhieuInProvider, useInPhieu } from "./print";
+
+// Các màn hình nghiệp vụ chỉ dùng sau khi đăng nhập. Tách thành từng gói tải
+// riêng để trang đăng nhập không phải tải cả ứng dụng mới hiện được form.
+const ManBanHang = dynamic(() => import("./man-ban-hang").then((m) => m.ManBanHang));
+const ManBaoCao = dynamic(() => import("./man-bao-cao").then((m) => m.ManBaoCao));
+const ManCaiDat = dynamic(() => import("./man-cai-dat").then((m) => m.ManCaiDat));
+const ManCanPham = dynamic(() => import("./man-can-pham").then((m) => m.ManCanPham));
+const ManKiemPhieu = dynamic(() => import("./man-kiem-phieu").then((m) => m.ManKiemPhieu));
+const ManMatHang = dynamic(() => import("./man-mat-hang").then((m) => m.ManMatHang));
+const ManNhatKy = dynamic(() => import("./man-nhat-ky").then((m) => m.ManNhatKy));
+const ManPhatHang = dynamic(() => import("./man-phat-hang").then((m) => m.ManPhatHang));
+const ManTaiKhoan = dynamic(() => import("./man-tai-khoan").then((m) => m.ManTaiKhoan));
+const HopDoiMatKhau = dynamic(() => import("./man-tai-khoan").then((m) => m.HopDoiMatKhau));
+const ManPhieuBan = dynamic(() => import("./man-phieu-ban").then((m) => m.ManPhieuBan));
+const HopXemTruocPhieu = dynamic(() => import("./man-phieu-ban").then((m) => m.HopXemTruocPhieu));
 import { useHienDien } from "@/lib/use-hien-dien";
 import { bao, BieuTuong, HopThongBao, Nut, Trong } from "./ui";
 import {
@@ -549,10 +555,10 @@ function Khung() {
   );
 }
 
-export function AppShell() {
+export function AppShell({ coPhien = true }: { coPhien?: boolean }) {
   return (
     <TooltipProvider>
-      <StoreProvider>
+      <StoreProvider coPhien={coPhien}>
         <PhieuInProvider>
           <Khung />
         </PhieuInProvider>
