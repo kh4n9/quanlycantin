@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { apiClient, type BaoCao } from "@/lib/client";
 import { homNay, so } from "@/lib/format";
+import { inBangCheDo } from "@/lib/in-an";
 import {
   DS_KIEU_PHAT,
   DS_SAP_XEP_PHAT,
@@ -197,11 +198,7 @@ export function ManPhatHang() {
 
   const inDanhSach = () => {
     if (!coHang) return;
-    document.body.classList.add("in-phat");
-    setTimeout(() => {
-      window.print();
-      document.body.classList.remove("in-phat");
-    }, 80);
+    inBangCheDo("in-phat");
   };
 
   const thamSoIn = {

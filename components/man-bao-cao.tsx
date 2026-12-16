@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { apiClient, type BaoCao } from "@/lib/client";
+import { inBangCheDo } from "@/lib/in-an";
 import { useStore } from "@/lib/store";
 import { taiExcel, type TrangExcel } from "@/lib/excel";
 import { DS_KIEU_IN } from "@/lib/mau-in";
@@ -60,11 +61,7 @@ export function ManBaoCao() {
    * class "in-thieu" để CSS chọn in phần này thay vì in phiếu bán.
    */
   const inDanhSachThieu = () => {
-    document.body.classList.add("in-thieu");
-    setTimeout(() => {
-      window.print();
-      document.body.classList.remove("in-thieu");
-    }, 80);
+    inBangCheDo("in-thieu");
   };
 
   const nap = useCallback(async () => {

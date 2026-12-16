@@ -342,11 +342,34 @@ input[type="number"] {
 }
 
 @media print {
-  .khong-in {
-    display: none !important;
-  }
+  /*
+   * Trả trang về luồng in bình thường, bỏ mọi giới hạn màn hình:
+   * - iOS Safari in ra trang trắng khi html/body bị ghim chiều cao hoặc
+   *   overflow (Base UI đặt inline `height: 100dvh; overflow: hidden` trên
+   *   body khi có hộp thoại xem trước đang mở), nên phải ghi đè bằng !important.
+   * - background-attachment: fixed trên body cũng làm iOS Safari bỏ nội dung in.
+   */
+  html,
   body {
-    background: #fff;
+    height: auto !important;
+    min-height: 0 !important;
+    width: auto !important;
+    position: static !important;
+    overflow: visible !important;
+    background: #fff !important;
+    background-attachment: scroll !important;
+  }
+  .khong-in,
+  /* Hộp thoại / menu nổi (portal) không bao giờ thuộc bản in */
+  [data-slot="dialog-overlay"],
+  [data-slot="dialog-content"],
+  [data-slot="select-content"],
+  [data-slot="dropdown-menu-content"],
+  [data-slot="popover-content"],
+  [data-slot="tooltip-content"],
+  [data-slot="combobox-content"],
+  nextjs-portal {
+    display: none !important;
   }
   body:not(.in-thieu):not(.in-phat) #print-area {
     display: block !important;

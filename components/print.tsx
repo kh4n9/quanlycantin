@@ -31,7 +31,7 @@ export function PhieuInProvider({ children }: { children: ReactNode }) {
   const inPhieu = useCallback((order: Order) => {
     setDangIn(order);
     // Chờ React vẽ xong nội dung phiếu rồi mới mở hộp thoại in
-    setTimeout(() => window.print(), 100);
+    requestAnimationFrame(() => requestAnimationFrame(() => window.print()));
   }, []);
 
   const xemTruoc = useCallback((order: Order) => setDangXem(order), []);
