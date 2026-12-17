@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { apiClient, type BaoCao } from "@/lib/client";
-import { homNay, so } from "@/lib/format";
+import { dauThang, homNay, luiNgay, so } from "@/lib/format";
 import { inBangCheDo } from "@/lib/in-an";
 import {
   DS_KIEU_PHAT,
@@ -34,17 +34,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from ".
 
 type HangBaoCao = BaoCao["theoHang"][number];
 type NhomHang = { nhom: string; sanPham: HangBaoCao[] };
-
-function dauThang(d = new Date()): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
-}
-
-function luiNgay(n: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - n);
-  const p = (x: number) => String(x).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
 
 /**
  * Màn hình Phát hàng.

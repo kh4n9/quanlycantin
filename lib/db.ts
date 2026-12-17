@@ -37,12 +37,12 @@ async function chayKhoiTao(): Promise<void> {
     // Kiểm trùng mã hàng chạy trên mọi lần thêm/sửa mặt hàng
     db.collection(COL.sanPham).createIndex({ ma: 1 }),
     db.collection(COL.phieuBan).createIndex({ id: 1 }, { unique: true }),
-    db.collection(COL.phieuBan).createIndex({ ngay: -1 }),
     db.collection(COL.phieuBan).createIndex({ hoTen: 1 }),
-    // Đúng thứ tự sắp của danh sách phiếu: ngày mới trước, cùng ngày thì mới tạo trước
+    // Đúng thứ tự sắp của danh sách phiếu: ngày mới trước, cùng ngày thì mới tạo trước.
+    // Cũng phục vụ mọi truy vấn chỉ lọc theo ngày (chỉ mục ghép dùng được phần đầu).
     db.collection(COL.phieuBan).createIndex({ ngay: -1, createdAt: -1 }),
     // Lọc phiếu còn dùng / trong thùng rác rồi sắp theo ngày
-    db.collection(COL.phieuBan).createIndex({ xoaLuc: 1, ngay: -1 }),
+    db.collection(COL.phieuBan).createIndex({ xoaLuc: 1, ngay: -1, createdAt: -1 }),
     // Kiểm một mặt hàng đã lên phiếu chưa trước khi cho xoá
     db.collection(COL.phieuBan).createIndex({ "items.productId": 1 }),
     // Mỗi ngày không có hai phiếu cùng số thứ tự. Phiếu chưa được đánh số
@@ -371,11 +371,11 @@ function chuanHoaPhieu(doc: Record<string, unknown>): Order {
 
 /**
  * Điều kiện lọc phiếu còn dùng và phiếu trong thùng rác.
- * Phải kể cả trường hợp trường chưa tồn tại, vì phiếu lập trước khi có thùng rác
- * không có trường xoaLuc — nếu chỉ so với chuỗi rỗng thì chúng sẽ biến mất khỏi
- * mọi danh sách.
+ * Dạng `$in: ["", null]` khớp cả trường chưa tồn tại (phiếu lập trước khi có
+ * thùng rác) vì MongoDB coi trường thiếu như null — tương đương `$or` cũ nhưng
+ * chỉ mục theo `xoaLuc` dùng được.
  */
-const CHUA_XOA = { $or: [{ xoaLuc: { $exists: false } }, { xoaLuc: "" }, { xoaLuc: null }] };
+const CHUA_XOA = { xoaLuc: { $in: ["", null] } };
 const DA_XOA = { xoaLuc: { $nin: ["", null] } };
 
 export async function layPhieuBan(loc: LocPhieu = {}): Promise<Order[]> {
@@ -397,6 +397,12 @@ export async function layPhieuBan(loc: LocPhieu = {}): Promise<Order[]> {
     .sort({ ngay: -1, createdAt: -1 })
     .toArray();
   return (ds as Record<string, unknown>[]).map(chuanHoaPhieu);
+}
+
+/** Đếm số phiếu trong thùng rác mà không kéo nội dung phiếu về. */
+export async function demThungRac(): Promise<number> {
+  const db = await getDb();
+  return db.collection(COL.phieuBan).countDocuments(DA_XOA);
 }
 
 /** Danh sách phiếu đang nằm trong thùng rác, mới xoá lên đầu. */
@@ -434,18 +440,25 @@ export async function timPhieuBan(id: string): Promise<Order | null> {
 /** Đánh dấu phiếu đã kiểm (kèm ghi chú nếu có sai sót). */
 export async function danhDauDaKiem(id: string, nguoiKiem: string, ghiChu: string): Promise<Order | null> {
   const db = await getDb();
-  await db.collection(COL.phieuBan).updateOne(
+  const doc = await db.collection(COL.phieuBan).findOneAndUpdate(
     { id },
     { $set: { kiemLuc: new Date().toISOString(), kiemBoi: nguoiKiem, kiemGhiChu: ghiChu } },
+    { ...KHONG_LAY_ID, returnDocument: "after" },
   );
-  return timPhieuBan(id);
+  return doc ? chuanHoaPhieu(doc as Record<string, unknown>) : null;
 }
 
 /** Bỏ đánh dấu đã kiểm. */
 export async function boDanhDauKiem(id: string): Promise<Order | null> {
   const db = await getDb();
-  await db.collection(COL.phieuBan).updateOne({ id }, { $set: { kiemLuc: "", kiemBoi: "", kiemGhiChu: "" } });
-  return timPhieuBan(id);
+  const doc = await db
+    .collection(COL.phieuBan)
+    .findOneAndUpdate(
+      { id },
+      { $set: { kiemLuc: "", kiemBoi: "", kiemGhiChu: "" } },
+      { ...KHONG_LAY_ID, returnDocument: "after" },
+    );
+  return doc ? chuanHoaPhieu(doc as Record<string, unknown>) : null;
 }
 
 export async function themPhieuBan(o: Order): Promise<Order> {
@@ -456,28 +469,36 @@ export async function themPhieuBan(o: Order): Promise<Order> {
 
 export async function suaPhieuBan(id: string, patch: Partial<Order>): Promise<Order | null> {
   const db = await getDb();
-  await db.collection(COL.phieuBan).updateOne({ id }, { $set: patch });
-  return timPhieuBan(id);
+  const doc = await db
+    .collection(COL.phieuBan)
+    .findOneAndUpdate({ id }, { $set: patch }, { ...KHONG_LAY_ID, returnDocument: "after" });
+  return doc ? chuanHoaPhieu(doc as Record<string, unknown>) : null;
 }
 
 /** Chuyển phiếu vào thùng rác kèm lý do. Dữ liệu vẫn còn, phục hồi được. */
 export async function xoaPhieuBan(id: string, nguoiXoa: string, lyDo: string): Promise<Order | null> {
   const db = await getDb();
-  if (!(await timPhieuBan(id))) return null;
-  await db.collection(COL.phieuBan).updateOne(
-    { id },
-    { $set: { xoaLuc: new Date().toISOString(), xoaBoi: nguoiXoa, lyDoXoa: lyDo } },
-  );
-  return timPhieuBan(id);
+  const doc = await db
+    .collection(COL.phieuBan)
+    .findOneAndUpdate(
+      { id },
+      { $set: { xoaLuc: new Date().toISOString(), xoaBoi: nguoiXoa, lyDoXoa: lyDo } },
+      { ...KHONG_LAY_ID, returnDocument: "after" },
+    );
+  return doc ? chuanHoaPhieu(doc as Record<string, unknown>) : null;
 }
 
 /** Lấy phiếu ra khỏi thùng rác. */
 export async function phucHoiPhieuBan(id: string): Promise<Order | null> {
   const db = await getDb();
-  await db
+  const doc = await db
     .collection(COL.phieuBan)
-    .updateOne({ id }, { $set: { xoaLuc: "", xoaBoi: "", lyDoXoa: "" } });
-  return timPhieuBan(id);
+    .findOneAndUpdate(
+      { id },
+      { $set: { xoaLuc: "", xoaBoi: "", lyDoXoa: "" } },
+      { ...KHONG_LAY_ID, returnDocument: "after" },
+    );
+  return doc ? chuanHoaPhieu(doc as Record<string, unknown>) : null;
 }
 
 /**
@@ -627,6 +648,9 @@ export async function danhSachCanPham(): Promise<CanPhamGoiY[]> {
     .collection(COL.phieuBan)
     .aggregate([
       { $match: CHUA_XOA },
+      // Chỉ giữ các trường cần cho việc gom nhóm: bỏ mảng `items` (phần lớn dung
+      // lượng mỗi phiếu) trước khi sắp xếp và gom để đỡ bộ nhớ và băng thông.
+      { $project: { _id: 0, hoTen: 1, namSinh: 1, buongGiam: 1, ngay: 1, createdAt: 1 } },
       { $sort: { ngay: 1, createdAt: 1 } },
       {
         $group: {

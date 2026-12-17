@@ -5,7 +5,7 @@ import { apiClient } from "@/lib/client";
 import { useStore } from "@/lib/store";
 import { DappledLight } from "./dappled-light";
 import { Logo } from "./logo";
-import { baoLoi, BieuTuong, Nut, ONhan, OText } from "./ui";
+import { baoLoi, BieuTuong, Nut, ONhan, OText } from "./ui-co-ban";
 
 export function ManDangNhap() {
   const { napLai } = useStore();

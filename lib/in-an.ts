@@ -23,7 +23,6 @@ export function inBangCheDo(cheDo: CheDoIn): void {
   than.classList.remove("in-thieu", "in-phat");
   than.classList.add(cheDo);
 
-  let huyHen: number | undefined;
   const don = () => {
     than.classList.remove(cheDo);
     window.removeEventListener("afterprint", don);
@@ -32,7 +31,7 @@ export function inBangCheDo(cheDo: CheDoIn): void {
   };
   donLanTruoc = don;
   window.addEventListener("afterprint", don);
-  huyHen = window.setTimeout(don, THOI_GIAN_GIU_MS);
+  const huyHen = window.setTimeout(don, THOI_GIAN_GIU_MS);
 
   // Chờ trình duyệt vẽ vùng in (vừa chuyển từ `display: none` sang hiện) rồi
   // mới mở hộp thoại in, để bản chụp đầu tiên đã có nội dung.

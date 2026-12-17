@@ -1,6 +1,8 @@
 "use client";
 
-import writeXlsxFile, { type SheetData } from "write-excel-file/browser";
+// Thư viện xuất Excel khá nặng và chỉ dùng khi người dùng bấm tải, nên nạp
+// riêng lúc cần thay vì kéo theo gói của cả màn hình Phiếu bán / Báo cáo.
+import type { SheetData } from "write-excel-file/browser";
 
 /** Một ô dữ liệu: chuỗi, số, hoặc để trống. */
 export type OExcel = string | number | null;
@@ -78,6 +80,7 @@ export async function taiExcel(tenFile: string, trang: TrangExcel | TrangExcel[]
     ...(t.doRong ? { columns: t.doRong.map((width) => ({ width })) } : {}),
   }));
 
+  const { default: writeXlsxFile } = await import("write-excel-file/browser");
   const blob = await writeXlsxFile(sheets).toBlob();
 
   const url = URL.createObjectURL(blob);

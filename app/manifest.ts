@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Lập phiếu bán hàng cho can phạm tại căn tin",
     start_url: "/",
     display: "standalone",
-    background_color: "#eef2f6",
-    theme_color: "#1e3a8a",
+    background_color: "#eef0e9",
+    theme_color: "#131e19",
     lang: "vi",
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },

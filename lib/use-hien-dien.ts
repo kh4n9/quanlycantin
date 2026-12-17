@@ -45,12 +45,19 @@ export function useHienDien(nguoiDung: NguoiDungCongKhai | null, trang: string) 
   useEffect(() => {
     if (!id) return;
     let dangGui = false;
+    // Khoảng cách tối thiểu giữa hai tín hiệu cùng một màn hình: sự kiện focus
+    // và visibilitychange thường bắn sát nhau, khỏi ghi cơ sở dữ liệu hai lần.
+    const GIAM_TOI_THIEU_MS = 20_000;
+    let lanGuiCuoi = 0;
     const thietBi = tenThietBi();
-    const gui = async () => {
+    const gui = async (boQuaGianCach = false) => {
       if (dangGui) return;
+      const bayGio = Date.now();
+      if (!boQuaGianCach && bayGio - lanGuiCuoi < GIAM_TOI_THIEU_MS) return;
       dangGui = true;
       try {
         await apiClient.hienDien(trang, thietBi);
+        lanGuiCuoi = Date.now();
       } catch {
         // Không làm phiền người dùng vì đây chỉ là tín hiệu phụ.
       } finally {
@@ -59,9 +66,9 @@ export function useHienDien(nguoiDung: NguoiDungCongKhai | null, trang: string) 
     };
 
     // Chờ một nhịp để các lần đổi mục liên tiếp không tạo ra tín hiệu cũ đến sau.
-    const hen = window.setTimeout(() => void gui(), 120);
+    const hen = window.setTimeout(() => void gui(true), 120);
     const dongHo = window.setInterval(() => {
-      if (document.visibilityState === "visible") void gui();
+      if (document.visibilityState === "visible") void gui(true);
     }, 45_000);
     const khiHienLai = () => {
       if (document.visibilityState === "visible") void gui();

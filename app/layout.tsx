@@ -12,18 +12,22 @@ const chuNoiDung = Be_Vietnam_Pro({
   display: "swap",
 });
 
+// Literata là font biến thiên: không khai báo `weight` để chỉ tải một tệp cho
+// mọi độ đậm thay vì tải riêng từng nét (500/600/700 × hai bộ dấu).
 const chuTieuDe = Literata({
   subsets: ["latin", "vietnamese"],
-  weight: ["500", "600", "700"],
   variable: "--font-literata",
   display: "swap",
 });
 
+// Chữ số liệu không nằm trên đường hiện chữ đầu tiên: tắt preload để tránh
+// giành băng thông với font nội dung, trình duyệt vẫn tải khi gặp chữ cần dùng.
 const chuSoLieu = IBM_Plex_Mono({
   subsets: ["latin", "vietnamese"],
   weight: ["400", "500", "600"],
   variable: "--font-plex-mono",
   display: "swap",
+  preload: false,
 });
 
 export const metadata: Metadata = {

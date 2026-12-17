@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { apiClient } from "@/lib/client";
 import { taiExcel } from "@/lib/excel";
-import { homNay, khop, ngayVN, so, tenPhieu, tien } from "@/lib/format";
+import { chuDau, dauThang, homNay, khop, ngayVN, so, tenPhieu, tien } from "@/lib/format";
 import { conThieu } from "@/lib/thieu-hang";
 import type { Order } from "@/lib/types";
 import { useNap } from "@/lib/use-nap";
@@ -39,21 +39,6 @@ type NhomCanPham = Omit<DongCanPham, "matHang"> & {
 };
 
 type KieuSapXep = "gan_nhat" | "chi_tieu" | "so_phieu" | "ten";
-
-function dauThang(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
-}
-
-function chuDau(hoTen: string): string {
-  return hoTen
-    .trim()
-    .split(/\s+/)
-    .slice(-2)
-    .map((w) => w.charAt(0))
-    .join("")
-    .toUpperCase();
-}
 
 export function ManCanPham() {
   const [orders, setOrders] = useState<Order[]>([]);

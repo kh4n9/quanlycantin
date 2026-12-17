@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiClient } from "@/lib/client";
 import { taiExcel } from "@/lib/excel";
-import { homNay, khop, ngayVN, so, tien } from "@/lib/format";
+import { dauThang, homNay, khop, ngayVN, so, tien } from "@/lib/format";
 import { useQuyen } from "@/lib/store";
 import { conThieu } from "@/lib/thieu-hang";
 import type { Order, Product } from "@/lib/types";
@@ -26,12 +26,6 @@ const NHOM_GOI_Y = [
 ];
 
 /** Ngày đầu tháng hiện tại, dạng YYYY-MM-DD. */
-function dauThang(): string {
-  const d = new Date();
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-01`;
-}
-
 type FormHang = {
   id?: string;
   ma: string;

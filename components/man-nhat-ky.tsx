@@ -3,23 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { apiClient } from "@/lib/client";
 import { taiExcel } from "@/lib/excel";
-import { homNay, ngayVN, so } from "@/lib/format";
+import { chuDau, dauThang, homNay, luiNgay, ngayVN, so } from "@/lib/format";
 import { NHAN_LOAI_NHAT_KY, type LoaiNhatKy, type NhatKy } from "@/lib/nhat-ky";
 import { bao, baoLoi, BieuTuong, HopThoai, Nhan, Nut, OChon, OChonKhoang, OKhoangNgay, OPhanTrang, OTim, Trong } from "./ui";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
-
-function ngayCach(soNgay: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - soNgay);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
-
-function dauThang(): string {
-  const d = new Date();
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-01`;
-}
 
 function gio(iso: string): string {
   const d = new Date(iso);
@@ -39,18 +26,6 @@ function ngayGio(iso: string): string {
   });
 }
 
-function chuDau(hoTen: string): string {
-  return (
-    (hoTen || "?")
-      .trim()
-      .split(/\s+/)
-      .slice(-2)
-      .map((tu) => tu.charAt(0))
-      .join("")
-      .toUpperCase() || "?"
-  );
-}
-
 const SAC_LOAI: Record<LoaiNhatKy, "xam" | "xanh" | "vang" | "do" | "luc"> = {
   phieu: "xanh",
   mat_hang: "luc",
@@ -60,7 +35,7 @@ const SAC_LOAI: Record<LoaiNhatKy, "xam" | "xanh" | "vang" | "do" | "luc"> = {
 };
 
 export function ManNhatKy() {
-  const [tu, setTu] = useState(() => ngayCach(6));
+  const [tu, setTu] = useState(() => luiNgay(6));
   const [den, setDen] = useState(homNay);
   const [loai, setLoai] = useState("");
   const [q, setQ] = useState("");
@@ -122,7 +97,7 @@ export function ManNhatKy() {
 
   const hn = homNay();
   const thangNay = dauThang();
-  const bayNgay = ngayCach(6);
+  const bayNgay = luiNgay(6);
   const preset =
     !tu && !den
       ? "tat_ca"

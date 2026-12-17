@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiClient, type DuLieuPhieu } from "@/lib/client";
 import { taiExcel } from "@/lib/excel";
-import { homNay, khop, ngayVN, so, tenPhieu, tien } from "@/lib/format";
+import { dauThang, homNay, khop, ngayVN, so, tenPhieu, tien } from "@/lib/format";
 import { useStore } from "@/lib/store";
 import type { CanPhamGoiY, Order, Product } from "@/lib/types";
 import { useNap } from "@/lib/use-nap";
@@ -29,11 +29,6 @@ import {
   Trong,
 } from "./ui";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "./ui/table";
-
-function dauThang(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
-}
 
 export function ManPhieuBan({ onSangBanHang }: { onSangBanHang: () => void }) {
   const { xemTruoc } = useInPhieu();
@@ -87,7 +82,7 @@ export function ManPhieuBan({ onSangBanHang }: { onSangBanHang: () => void }) {
   const demThungRac = useCallback(async () => {
     if (!duocXoa) return;
     try {
-      setSoThungRac((await apiClient.thungRac()).orders.length);
+      setSoThungRac((await apiClient.demThungRac()).soLuong);
     } catch {
       /* chỉ là con số hiển thị, lỗi ở đây không chặn màn hình */
     }

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiClient } from "@/lib/client";
-import { homNay, khop, ngayVN, so, tenPhieu } from "@/lib/format";
+import { dauThang, homNay, khop, luiNgay, ngayVN, so, tenPhieu } from "@/lib/format";
 import { useStore } from "@/lib/store";
 import { conThieu, phieuConThieu } from "@/lib/thieu-hang";
 import type { LineItem, Order } from "@/lib/types";
@@ -13,18 +13,6 @@ import { bao, baoLoi, BieuTuong, Nut, OChon, OChonKhoang, OKhoangNgay, OText, OT
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "./ui/table";
 
 type LocKiem = "chua_kiem" | "da_kiem" | "tat_ca";
-
-function dauThang(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
-}
-
-function luiNgay(n: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - n);
-  const p = (x: number) => String(x).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
 
 export function ManKiemPhieu() {
   const { coQuyen } = useStore();

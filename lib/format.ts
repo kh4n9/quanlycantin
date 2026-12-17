@@ -28,9 +28,37 @@ export function ngayVN(iso: string): string {
 
 /** Ngày hôm nay theo giờ địa phương, dạng YYYY-MM-DD. */
 export function homNay(): string {
-  const d = new Date();
+  return ngayDiaPhuong(new Date());
+}
+
+function ngayDiaPhuong(d: Date): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/** Ngày đầu tháng của mốc thời gian (mặc định hôm nay), dạng YYYY-MM-DD. */
+export function dauThang(d = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-01`;
+}
+
+/** Ngày hôm nay lùi lại n ngày, dạng YYYY-MM-DD. */
+export function luiNgay(n: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return ngayDiaPhuong(d);
+}
+
+/** Chữ cái đầu của hai từ cuối trong họ tên: "Nguyễn Văn An" -> "VA". */
+export function chuDau(hoTen: string): string {
+  const s = (hoTen || "").trim();
+  if (!s) return "?";
+  return s
+    .split(/\s+/)
+    .slice(-2)
+    .map((tu) => tu.charAt(0))
+    .join("")
+    .toUpperCase();
 }
 
 /** Chuẩn hoá tiếng Việt để tìm kiếm không dấu. */
@@ -102,13 +130,4 @@ export function docSoThanhChu(n: number): string {
   }
   const s = out.join(" ").replace(/\s+/g, " ").trim();
   return s.charAt(0).toUpperCase() + s.slice(1) + " đồng";
-}
-
-export function maTuDong(tienTo: string, ten: string): string {
-  const slug = boDau(ten)
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 12)
-    .toUpperCase();
-  return `${tienTo}-${slug || "HANG"}`;
 }

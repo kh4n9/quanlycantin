@@ -14,8 +14,3 @@ export function conThieu(i: LineItem): number {
 export function phieuConThieu(o: Order): number {
   return (o.items ?? []).reduce((s, i) => s + conThieu(i), 0);
 }
-
-/** Phiếu có dòng hàng nào còn thiếu chưa bù hay không. */
-export function phieuDangThieu(o: Order): boolean {
-  return phieuConThieu(o) > 0;
-}
