@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { bamMatKhau, timNguoiDungTheoId, yeuCau } from "@/lib/auth";
+import { bamMatKhau, timNguoiDungTheoId, xoaBoNhoNguoiDung, yeuCau } from "@/lib/auth";
 import { khoiTao } from "@/lib/db";
 import { COL, KHONG_LAY_ID, getDb } from "@/lib/mongo";
 import { soSanhTruong, tenQuyen } from "@/lib/nhat-ky";
@@ -84,6 +84,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
     const db = await getDb();
     await db.collection(COL.nguoiDung).updateOne({ id }, { $set: patch });
+    xoaBoNhoNguoiDung(id);
 
     const sau = await timNguoiDungTheoId(id);
     if (!sau) return NextResponse.json({ error: "Không tìm thấy tài khoản" }, { status: 404 });
@@ -140,6 +141,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
 
     const db = await getDb();
     await db.collection(COL.nguoiDung).deleteOne({ id });
+    xoaBoNhoNguoiDung(id);
     await ghiNhatKy(kq.nd, {
       hanhDong: "Xoá tài khoản",
       loai: "tai_khoan",

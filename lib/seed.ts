@@ -1,4 +1,5 @@
 import { COL, getDb } from "./mongo";
+import { danhDauDuLieuDoi } from "./bo-nho-server";
 import { newId } from "./db";
 import type { Product } from "./types";
 
@@ -48,5 +49,6 @@ export async function napDuLieuMau(): Promise<{ soHang: number }> {
   }));
   await db.collection(COL.sanPham).deleteMany({});
   await db.collection(COL.sanPham).insertMany(ds);
+  danhDauDuLieuDoi();
   return { soHang: ds.length };
 }

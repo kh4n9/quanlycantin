@@ -13,34 +13,53 @@ export class LoiApi extends Error {
   }
 }
 
-/* -------------------------- Bộ nhớ tạm danh mục -------------------------- */
-
-type KhoaCache = "products" | "canPham";
+/* -------------------------- Bộ nhớ tạm phía trình duyệt -------------------------- */
 
 const HAN_CACHE_MS = 60_000;
-const boNho = new Map<KhoaCache, { luc: number; duLieu: Promise<unknown> }>();
+const HAN_DON_HANG_MS = 20_000;
+const HAN_BAO_CAO_MS = 20_000;
+/** Giới hạn số mục để bộ nhớ tạm không phình theo số tổ hợp bộ lọc. */
+const TOI_DA_MUC_CACHE = 80;
+
+const boNho = new Map<string, { luc: number; duLieu: Promise<unknown> }>();
 
 /**
- * Dùng lại danh mục mặt hàng / gợi ý can phạm vừa tải trong ít phút, để đổi
- * qua lại giữa các màn hình không phải gọi máy chủ lại từ đầu. Mọi thao tác
- * ghi liên quan đều xoá bộ nhớ tạm nên dữ liệu của chính mình luôn mới.
+ * Dùng lại dữ liệu vừa tải trong vài chục giây để đổi qua lại giữa các màn
+ * hình / đổi bộ lọc không phải gọi máy chủ lại từ đầu. Promise đang chạy cũng
+ * được dùng chung nên các màn hình mở cùng lúc chỉ gửi một yêu cầu.
+ * Mọi thao tác ghi liên quan đều xoá bộ nhớ tạm nên dữ liệu của chính mình
+ * luôn mới.
  */
-function coNho<T>(khoa: KhoaCache, nap: () => Promise<T>): Promise<T> {
+function coNho<T>(khoa: string, nap: () => Promise<T>, hanMs = HAN_CACHE_MS): Promise<T> {
   const cu = boNho.get(khoa);
-  if (cu && Date.now() - cu.luc < HAN_CACHE_MS) return cu.duLieu as Promise<T>;
+  if (cu && Date.now() - cu.luc < hanMs) return cu.duLieu as Promise<T>;
   const duLieu = nap().catch((e) => {
     if (boNho.get(khoa)?.duLieu === duLieu) boNho.delete(khoa);
     throw e;
   });
+  if (!boNho.has(khoa) && boNho.size >= TOI_DA_MUC_CACHE) {
+    const dau = boNho.keys().next();
+    if (!dau.done) boNho.delete(dau.value);
+  }
   boNho.set(khoa, { luc: Date.now(), duLieu });
   return duLieu;
 }
 
-async function sauKhiDoi<T>(khoa: KhoaCache[], viec: Promise<T>): Promise<T> {
+/** Xoá mọi mục có khoá trùng hoặc bắt đầu bằng `tienTo + "|"`. */
+function xoaNho(...tienTo: string[]): void {
+  for (const khoa of [...boNho.keys()]) {
+    if (tienTo.some((t) => khoa === t || khoa.startsWith(`${t}|`))) boNho.delete(khoa);
+  }
+}
+
+async function sauKhiDoi<T>(khoa: string[], viec: Promise<T>): Promise<T> {
   const kq = await viec;
-  for (const k of khoa) boNho.delete(k);
+  xoaNho(...khoa);
   return kq;
 }
+
+/** Các mục phụ thuộc vào danh sách phiếu / báo cáo / thùng rác. */
+const PHU_THUOC_PHIEU = ["canPham", "orders", "baoCao", "demThungRac", "thungRac"];
 
 export async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -265,7 +284,12 @@ export const apiClient = {
   /** Danh sách can phạm suy ra từ các phiếu bán cũ, dùng cho ô gợi ý. */
   canPham: () => coNho("canPham", () => api<{ canPham: CanPhamGoiY[] }>("/api/can-pham")),
 
-  orders: (q = "") => api<{ orders: Order[] }>(`/api/orders${q ? `?${q}` : ""}`),
+  orders: (q = "") =>
+    coNho(
+      `orders|${q}`,
+      () => api<{ orders: Order[] }>(`/api/orders${q ? `?${q}` : ""}`),
+      HAN_DON_HANG_MS,
+    ),
   /** Số thứ tự còn trống nhỏ nhất trong ngày, để gợi ý trên form phiếu. */
   soThuTuTrong: (ngay: string, boQua = "") =>
     api<{ soThuTu: number }>(
@@ -274,41 +298,58 @@ export const apiClient = {
   /** Lấy đầy đủ một phiếu, dùng cho hộp chi tiết phiếu dùng chung. */
   layPhieuBan: (id: string) => api<{ order: Order }>(`/api/orders/${id}`),
   themPhieuBan: (body: DuLieuPhieu) =>
-    sauKhiDoi(["canPham"], api<{ order: Order }>("/api/orders", { method: "POST", body: JSON.stringify(body) })),
+    sauKhiDoi(
+      PHU_THUOC_PHIEU,
+      api<{ order: Order }>("/api/orders", { method: "POST", body: JSON.stringify(body) }),
+    ),
   /** Sửa phiếu bán: gửi trường nào thì cập nhật trường đó (màn Kiểm phiếu chỉ gửi items). */
   suaPhieuBan: (id: string, body: Partial<DuLieuPhieu>) =>
-    sauKhiDoi(["canPham"], api<{ order: Order }>(`/api/orders/${id}`, { method: "PATCH", body: JSON.stringify(body) })),
+    sauKhiDoi(
+      PHU_THUOC_PHIEU,
+      api<{ order: Order }>(`/api/orders/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+    ),
   /** Chuyển phiếu vào thùng rác kèm lý do (phục hồi được). */
   xoaPhieuBan: (id: string, lyDo = "") =>
     sauKhiDoi(
-      ["canPham"],
+      PHU_THUOC_PHIEU,
       api<{ ok: boolean; soPhieu: string }>(`/api/orders/${id}`, {
         method: "DELETE",
         body: JSON.stringify({ lyDo }),
       }),
     ),
-  demThungRac: () => api<{ soLuong: number }>("/api/thung-rac?dem=1"),
+  demThungRac: () =>
+    coNho("demThungRac", () => api<{ soLuong: number }>("/api/thung-rac?dem=1"), HAN_DON_HANG_MS),
   thungRac: () =>
-    api<{ orders: Order[]; soNgayGiuThungRac: number; daXoaTuDong: number }>("/api/thung-rac"),
+    coNho(
+      "thungRac",
+      () => api<{ orders: Order[]; soNgayGiuThungRac: number; daXoaTuDong: number }>("/api/thung-rac"),
+      HAN_DON_HANG_MS,
+    ),
   phucHoiPhieuBan: (id: string) =>
-    sauKhiDoi(["canPham"], api<{ order: Order }>(`/api/orders/${id}/phuc-hoi`, { method: "POST" })),
+    sauKhiDoi(PHU_THUOC_PHIEU, api<{ order: Order }>(`/api/orders/${id}/phuc-hoi`, { method: "POST" })),
   xoaVinhVienPhieuBan: (id: string) =>
     sauKhiDoi(
-      ["canPham"],
+      PHU_THUOC_PHIEU,
       api<{ ok: boolean; soPhieu: string }>(`/api/orders/${id}/xoa-vinh-vien`, { method: "DELETE" }),
     ),
   /** Ghi số lượng còn thiếu của từng mặt hàng: { [productId]: số lượng } */
   ghiThieuHang: (id: string, thieu: Record<string, number>) =>
-    api<{ order: Order }>(`/api/orders/${id}/thieu-hang`, {
-      method: "POST",
-      body: JSON.stringify({ thieu }),
-    }),
+    sauKhiDoi(
+      PHU_THUOC_PHIEU,
+      api<{ order: Order }>(`/api/orders/${id}/thieu-hang`, {
+        method: "POST",
+        body: JSON.stringify({ thieu }),
+      }),
+    ),
   /** Ghi một lần bù hàng: { [productId]: số lượng bù } */
   ghiBuHang: (id: string, bu: Record<string, number>, ngay: string, ghiChu: string) =>
-    api<{ order: Order }>(`/api/orders/${id}/bu-hang`, {
-      method: "POST",
-      body: JSON.stringify({ bu, ngay, ghiChu }),
-    }),
+    sauKhiDoi(
+      PHU_THUOC_PHIEU,
+      api<{ order: Order }>(`/api/orders/${id}/bu-hang`, {
+        method: "POST",
+        body: JSON.stringify({ bu, ngay, ghiChu }),
+      }),
+    ),
   /** Sửa một lần bù đã ghi: `viTri` là chỉ số trong danh sách lần bù của dòng hàng. */
   suaLanBuHang: (
     id: string,
@@ -318,26 +359,40 @@ export const apiClient = {
     ngay: string,
     ghiChu: string,
   ) =>
-    api<{ order: Order }>(`/api/orders/${id}/bu-hang`, {
-      method: "PATCH",
-      body: JSON.stringify({ productId, viTri, soLuong, ngay, ghiChu }),
-    }),
+    sauKhiDoi(
+      PHU_THUOC_PHIEU,
+      api<{ order: Order }>(`/api/orders/${id}/bu-hang`, {
+        method: "PATCH",
+        body: JSON.stringify({ productId, viTri, soLuong, ngay, ghiChu }),
+      }),
+    ),
   /** Xoá một lần bù đã ghi nhầm. */
   xoaLanBuHang: (id: string, productId: string, viTri: number) =>
-    api<{ order: Order }>(`/api/orders/${id}/bu-hang`, {
-      method: "DELETE",
-      body: JSON.stringify({ productId, viTri }),
-    }),
+    sauKhiDoi(
+      PHU_THUOC_PHIEU,
+      api<{ order: Order }>(`/api/orders/${id}/bu-hang`, {
+        method: "DELETE",
+        body: JSON.stringify({ productId, viTri }),
+      }),
+    ),
 
   danhDauDaKiem: (id: string, ghiChu: string) =>
-    api<{ order: Order }>(`/api/orders/${id}/kiem`, { method: "POST", body: JSON.stringify({ ghiChu }) }),
+    sauKhiDoi(
+      PHU_THUOC_PHIEU,
+      api<{ order: Order }>(`/api/orders/${id}/kiem`, { method: "POST", body: JSON.stringify({ ghiChu }) }),
+    ),
   boDanhDauKiem: (id: string) =>
-    api<{ order: Order }>(`/api/orders/${id}/kiem`, { method: "DELETE" }),
+    sauKhiDoi(PHU_THUOC_PHIEU, api<{ order: Order }>(`/api/orders/${id}/kiem`, { method: "DELETE" })),
 
   /** Máy chủ gửi dạng thu gọn; nối lại ngay tại đây để phần giao diện không đổi. */
-  baoCao: async (tu: string, den: string) =>
-    noiPhieuBaoCao(
-      await api<BaoCaoThuGon>(`/api/reports?tu=${encodeURIComponent(tu)}&den=${encodeURIComponent(den)}`),
+  baoCao: (tu: string, den: string) =>
+    coNho(
+      `baoCao|${tu}|${den}`,
+      async () =>
+        noiPhieuBaoCao(
+          await api<BaoCaoThuGon>(`/api/reports?tu=${encodeURIComponent(tu)}&den=${encodeURIComponent(den)}`),
+        ),
+      HAN_BAO_CAO_MS,
     ),
 
   nhatKy: (q = "") =>
@@ -351,7 +406,7 @@ export const apiClient = {
 
   xoaHetDuLieu: () =>
     sauKhiDoi(
-      ["products", "canPham"],
+      ["products", ...PHU_THUOC_PHIEU],
       api<{ ok: boolean; soHang: number; soPhieu: number }>("/api/data", { method: "DELETE" }),
     ),
   /** Chỉ đếm số mặt hàng và số phiếu, không tải nội dung. */
@@ -359,7 +414,7 @@ export const apiClient = {
 
   napDuLieuMau: (ghiDe = false) =>
     sauKhiDoi(
-      ["products", "canPham"],
+      ["products", ...PHU_THUOC_PHIEU],
       api<{ soHang: number }>("/api/seed", { method: "POST", body: JSON.stringify({ ghiDe }) }),
     ),
 };

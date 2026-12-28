@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useMemo, useRef, useState } from "react";
 import { apiClient } from "@/lib/client";
 import { taiExcel } from "@/lib/excel";
 import { chuDau, dauThang, homNay, khop, ngayVN, so, tenPhieu, tien } from "@/lib/format";
@@ -32,9 +32,11 @@ type DongCanPham = {
   lanCuoi: string;
   matHang: MatHangMua[];
   phieu: Order[];
+  /** Chuỗi đã gộp sẵn để tìm kiếm nhanh, không nối lại mỗi lần gõ phím. */
+  timKiem: string;
 };
 
-type NhomCanPham = Omit<DongCanPham, "matHang"> & {
+type NhomCanPham = Omit<DongCanPham, "matHang" | "timKiem"> & {
   matHang: Map<string, MatHangMua>;
 };
 
@@ -115,17 +117,21 @@ export function ManCanPham() {
       }
       nhom.set(khoa, p);
     }
-    return [...nhom.values()].map(({ matHang, ...p }) => ({
-      ...p,
-      matHang: [...matHang.values()].sort((a, b) => b.soLuong - a.soLuong),
-    }));
+    return [...nhom.values()].map(({ matHang, ...p }) => {
+      const dsMatHang = [...matHang.values()].sort((a, b) => b.soLuong - a.soLuong);
+      return {
+        ...p,
+        matHang: dsMatHang,
+        timKiem: `${p.hoTen} ${p.buongGiam} ${dsMatHang.map((h) => h.ten).join(" ")}`,
+      };
+    });
   }, [orders]);
 
+  // Gõ tìm kiếm thì lọc theo giá trị trì hoãn để ô nhập vẫn mượt.
+  const qDung = useDeferredValue(q);
   const dsDangXem = useMemo(() => {
-    const ketQua = ds.filter((p) => {
-      if (!q.trim()) return true;
-      return khop(`${p.hoTen} ${p.buongGiam} ${p.matHang.map((h) => h.ten).join(" ")}`, q);
-    });
+    const qTim = qDung.trim();
+    const ketQua = qTim ? ds.filter((p) => khop(p.timKiem, qTim)) : ds.slice();
     return ketQua.sort((a, b) => {
       if (sapXep === "ten") return a.hoTen.localeCompare(b.hoTen, "vi", { numeric: true });
       if (sapXep === "so_phieu") return b.soPhieu - a.soPhieu || a.hoTen.localeCompare(b.hoTen, "vi");
@@ -135,7 +141,7 @@ export function ManCanPham() {
       }
       return b.lanCuoi.localeCompare(a.lanCuoi) || a.hoTen.localeCompare(b.hoTen, "vi", { numeric: true });
     });
-  }, [ds, q, sapXep, coDungTien]);
+  }, [ds, qDung, sapXep, coDungTien]);
 
   const tongQuan = useMemo(() => {
     return {

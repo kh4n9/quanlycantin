@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { apiClient, type DuLieuPhieu } from "@/lib/client";
 import { taiExcel } from "@/lib/excel";
 import { dauThang, homNay, khop, ngayVN, so, tenPhieu, tien } from "@/lib/format";
@@ -55,6 +55,7 @@ export function ManPhieuBan({ onSangBanHang }: { onSangBanHang: () => void }) {
   // Dữ liệu cho form sửa phiếu
   const [sanPham, setSanPham] = useState<Product[]>([]);
   const [goiY, setGoiY] = useState<CanPhamGoiY[]>([]);
+  const [daTaiGoiY, setDaTaiGoiY] = useState(false);
 
   // Bộ lọc ngày có thể đổi liên tiếp (gõ ngày, chọn lịch…). Chỉ áp dụng kết quả
   // của lần nạp mới nhất, tránh response cũ về sau ghi đè danh sách đã lọc.
@@ -90,49 +91,77 @@ export function ManPhieuBan({ onSangBanHang }: { onSangBanHang: () => void }) {
 
   useNap(demThungRac);
 
-  /** Danh mục cho form sửa phiếu — chỉ cần khi bấm sửa, lỗi ở đây không chặn màn hình */
+  /** Danh mục mặt hàng cho bộ lọc món — lỗi ở đây không chặn màn hình */
   const napDanhMuc = useCallback(async () => {
     try {
-      // Danh mục mặt hàng cần cho bộ lọc món của cả người chỉ xem; gợi ý can
-      // phạm chỉ phục vụ form sửa phiếu nên chỉ tải khi có quyền sửa.
-      const [sp, cp] = await Promise.all([
-        apiClient.products(),
-        duocSua ? apiClient.canPham() : Promise.resolve({ canPham: [] as CanPhamGoiY[] }),
-      ]);
+      // Gợi ý can phạm chỉ phục vụ form sửa phiếu nên tải sau, khi thật sự mở
+      // hộp thoại sửa — tránh chạy gom nhóm toàn bộ phiếu ngay lúc mở màn hình.
+      const sp = await apiClient.products();
       setSanPham(sp.products);
-      setGoiY(cp.canPham);
     } catch {
       /* để trống */
     }
-  }, [duocSua]);
+  }, []);
 
   useNap(napDanhMuc);
 
-  const soPhieuThieu = useMemo(() => ds.filter((o) => phieuConThieu(o) > 0).length, [ds]);
+  useEffect(() => {
+    if (!dangSua || !duocSua || daTaiGoiY) return;
+    let huy = false;
+    void apiClient
+      .canPham()
+      .then((kq) => {
+        if (!huy) setGoiY(kq.canPham);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!huy) setDaTaiGoiY(true);
+      });
+    return () => {
+      huy = true;
+    };
+  }, [dangSua, duocSua, daTaiGoiY]);
+
+  /** Số lượng còn thiếu của từng phiếu, tính một lần thay vì lặp lại mỗi dòng. */
+  const thieuTheoId = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const o of ds) m.set(o.id, phieuConThieu(o));
+    return m;
+  }, [ds]);
+  const thieuCua = useCallback((o: Order) => thieuTheoId.get(o.id) ?? 0, [thieuTheoId]);
+
+  const soPhieuThieu = useMemo(() => {
+    let dem = 0;
+    for (const o of ds) if ((thieuTheoId.get(o.id) ?? 0) > 0) dem += 1;
+    return dem;
+  }, [ds, thieuTheoId]);
+
+  // Gõ tìm kiếm thì lọc theo giá trị trì hoãn để ô nhập vẫn mượt với danh sách dài.
+  const qDung = useDeferredValue(q);
 
   const hienThi = useMemo(() => {
     let d = ds;
-    if (chiThieuHang) d = d.filter((o) => phieuConThieu(o) > 0);
+    if (chiThieuHang) d = d.filter((o) => (thieuTheoId.get(o.id) ?? 0) > 0);
     // Phiếu có chứa món đang lọc
     if (monLoc) d = d.filter((o) => o.items.some((i) => i.productId === monLoc.id));
-    if (q) {
+    if (qDung) {
       d = d.filter(
         (o) =>
-          khop(o.soPhieu, q) ||
-          khop(o.hoTen, q) ||
-          khop(o.buongGiam, q) ||
-          String(o.soThuTu ?? "") === q.trim(),
+          khop(o.soPhieu, qDung) ||
+          khop(o.hoTen, qDung) ||
+          khop(o.buongGiam, qDung) ||
+          String(o.soThuTu ?? "") === qDung.trim(),
       );
     }
     return d;
-  }, [ds, q, chiThieuHang, monLoc]);
+  }, [ds, qDung, chiThieuHang, monLoc, thieuTheoId]);
 
   // Danh sách một tháng có thể vài trăm phiếu: chia trang để chân bảng và dòng
   // tổng kết luôn nằm trong tầm mắt, không phải cuộn qua cả sổ. Đổi khoảng ngày
   // hay bộ lọc (khoá `locKhoa`) thì tự quay về trang 1 — tính trong lúc render,
   // không cần effect đồng bộ state.
   const MOI_TRANG = 25;
-  const locKhoa = [tu, den, q, chiThieuHang ? "1" : "", monLoc?.id ?? ""].join("|");
+  const locKhoa = [tu, den, qDung, chiThieuHang ? "1" : "", monLoc?.id ?? ""].join("|");
   const [trangChon, setTrangChon] = useState({ khoa: locKhoa, trang: 1 });
   const trang = trangChon.khoa === locKhoa ? trangChon.trang : 1;
   const datTrang = (t: number) => setTrangChon({ khoa: locKhoa, trang: t });
@@ -155,14 +184,19 @@ export function ManPhieuBan({ onSangBanHang }: { onSangBanHang: () => void }) {
   const luongMonTrong = (o: Order): number =>
     monLoc ? o.items.filter((i) => i.productId === monLoc.id).reduce((s, i) => s + i.soLuong, 0) : 0;
 
-  const tongLuongMon = useMemo(
-    () => (monLoc ? hienThi.reduce((s, o) => s + luongMonTrong(o), 0) : 0),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [hienThi, monLoc],
-  );
-  const tongTien = hienThi.reduce((s, o) => s + o.tongTien, 0);
-  const coTien = hienThi.some((o) => o.tongTien > 0);
-  const tongDonVi = hienThi.reduce((s, o) => s + o.items.reduce((a, i) => a + i.soLuong, 0), 0);
+  const { tongTien, coTien, tongDonVi, tongLuongMon } = useMemo(() => {
+    let tien = 0;
+    let donVi = 0;
+    let luongMon = 0;
+    for (const o of hienThi) {
+      tien += o.tongTien;
+      for (const i of o.items) {
+        donVi += i.soLuong;
+        if (monLoc && i.productId === monLoc.id) luongMon += i.soLuong;
+      }
+    }
+    return { tongTien: tien, coTien: tien > 0, tongDonVi: donVi, tongLuongMon: luongMon };
+  }, [hienThi, monLoc]);
 
   const tieuDeTrong = dangTai
     ? "Đang tải…"
@@ -208,15 +242,15 @@ export function ManPhieuBan({ onSangBanHang }: { onSangBanHang: () => void }) {
           co="sm"
           onClick={() => chiMoMot("thieu", o)}
           title={
-            phieuConThieu(o) > 0
-              ? `Còn thiếu ${so(phieuConThieu(o))} đơn vị — bấm để ghi bù`
+            thieuCua(o) > 0
+              ? `Còn thiếu ${so(thieuCua(o))} đơn vị — bấm để ghi bù`
               : "Ghi hàng thiếu"
           }
         >
           {/* Bọc trong span để tô màu cảnh báo: đặt thẳng class lên Nut
               sẽ tranh chấp với màu chữ mặc định của nút, mà thứ tự
               trong file CSS mới quyết định nên không chắc ăn. */}
-          <span className={phieuConThieu(o) > 0 ? "text-moc" : ""}>
+          <span className={thieuCua(o) > 0 ? "text-moc" : ""}>
             <BieuTuong ten="canh" className="h-4 w-4" />
           </span>
         </Nut>
@@ -398,9 +432,9 @@ export function ManPhieuBan({ onSangBanHang }: { onSangBanHang: () => void }) {
                           {so(luongMonTrong(o))} {monLoc.donViTinh} món lọc
                         </span>
                       )}
-                      {phieuConThieu(o) > 0 && (
+                      {thieuCua(o) > 0 && (
                         <span className="font-mono text-[10px] tracking-[0.03em] text-moc uppercase">
-                          thiếu {so(phieuConThieu(o))}
+                          thiếu {so(thieuCua(o))}
                         </span>
                       )}
                     </div>
@@ -475,13 +509,13 @@ export function ManPhieuBan({ onSangBanHang }: { onSangBanHang: () => void }) {
                     ) : (
                       <span className="so text-[13px] text-muc-nhat">{o.items.length}</span>
                     )}
-                    {phieuConThieu(o) > 0 && (
+                    {thieuCua(o) > 0 && (
                       <span
                         className="inline-flex items-center gap-1 rounded-sm border border-moc/25 bg-moc-nhat px-1.5 py-0.5 font-mono text-[9.5px] font-medium tracking-[0.04em] whitespace-nowrap text-moc uppercase"
                         title="Số lượng hàng còn nợ can phạm"
                       >
                         <BieuTuong ten="canh" className="h-3 w-3" />
-                        thiếu {so(phieuConThieu(o))}
+                        thiếu {so(thieuCua(o))}
                       </span>
                     )}
                   </div>

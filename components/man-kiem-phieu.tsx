@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { apiClient } from "@/lib/client";
 import { dauThang, homNay, khop, luiNgay, ngayVN, so, tenPhieu } from "@/lib/format";
 import { useStore } from "@/lib/store";
@@ -49,21 +49,23 @@ export function ManKiemPhieu() {
 
   useNap(nap);
 
+  // Gõ tìm kiếm thì lọc theo giá trị trì hoãn để ô nhập vẫn mượt.
+  const qDung = useDeferredValue(q);
   const hienThi = useMemo(() => {
     let d = ds;
     if (loc === "chua_kiem") d = d.filter((o) => !o.kiemLuc);
     if (loc === "da_kiem") d = d.filter((o) => o.kiemLuc);
-    if (q) {
+    if (qDung) {
       d = d.filter(
         (o) =>
-          khop(o.soPhieu, q) ||
-          khop(o.hoTen, q) ||
-          khop(o.buongGiam, q) ||
-          String(o.soThuTu ?? "") === q.trim(),
+          khop(o.soPhieu, qDung) ||
+          khop(o.hoTen, qDung) ||
+          khop(o.buongGiam, qDung) ||
+          String(o.soThuTu ?? "") === qDung.trim(),
       );
     }
     return d;
-  }, [ds, loc, q]);
+  }, [ds, loc, qDung]);
 
   // Phiếu đang xem: giữ lựa chọn nếu còn trong danh sách, không thì lấy phiếu đầu
   const dangChon = hienThi.find((o) => o.id === dangChonId) ?? hienThi[0] ?? null;

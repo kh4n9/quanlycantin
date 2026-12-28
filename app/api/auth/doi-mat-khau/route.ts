@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { bamMatKhau, kiemMatKhau, yeuCau } from "@/lib/auth";
+import { bamMatKhau, kiemMatKhau, xoaBoNhoNguoiDung, yeuCau } from "@/lib/auth";
 import { khoiTao } from "@/lib/db";
 import { COL, getDb } from "@/lib/mongo";
 import { ghiNhatKy } from "@/lib/nhat-ky-server";
@@ -33,6 +33,7 @@ export async function POST(req: Request) {
       { id: kq.nd.id },
       { $set: { matKhauHash: await bamMatKhau(matKhauMoi), phaiDoiMatKhau: false } },
     );
+    xoaBoNhoNguoiDung(kq.nd.id);
     await ghiNhatKy(kq.nd, {
       hanhDong: "Đổi mật khẩu",
       loai: "dang_nhap",

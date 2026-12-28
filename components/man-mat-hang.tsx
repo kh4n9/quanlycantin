@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { apiClient } from "@/lib/client";
 import { taiExcel } from "@/lib/excel";
 import { dauThang, homNay, khop, ngayVN, so, tien } from "@/lib/format";
@@ -124,14 +124,15 @@ export function ManMatHang() {
     [products],
   );
 
+  const qDung = useDeferredValue(q);
   const danhSach = useMemo(() => {
     let ds = products;
-    if (q) ds = ds.filter((p) => khop(p.ma, q) || khop(p.ten, q));
+    if (qDung) ds = ds.filter((p) => khop(p.ma, qDung) || khop(p.ten, qDung));
     if (nhom) ds = ds.filter((p) => p.nhom === nhom);
     if (trangThai === "dang_ban") ds = ds.filter((p) => p.dangDung);
     if (trangThai === "tam_dung") ds = ds.filter((p) => !p.dangDung);
     return ds;
-  }, [products, q, nhom, trangThai]);
+  }, [products, qDung, nhom, trangThai]);
 
   const soTamDung = useMemo(() => products.filter((p) => !p.dangDung).length, [products]);
 

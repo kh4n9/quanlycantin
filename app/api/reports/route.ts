@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { loiKhongCoQuyen, yeuCau } from "@/lib/auth";
+import { nhoTheoDuLieu } from "@/lib/bo-nho-server";
 import { khoiTao, layPhieuBan } from "@/lib/db";
 import { conThieu } from "@/lib/thieu-hang";
 import type { Order } from "@/lib/types";
@@ -135,6 +136,10 @@ export async function GET(req: Request) {
     const tu = url.searchParams.get("tu") || "";
     const den = url.searchParams.get("den") || "";
 
+    // Cùng một khoảng ngày được nhiều màn hình / người dùng hỏi lại liên tục
+    // (đổi qua lại giữa Báo cáo, Phát hàng, in ấn…). Tính một lần rồi dùng lại
+    // vài giây; mọi thao tác ghi phiếu đều làm mới bộ nhớ tạm này.
+    const baoCao = await nhoTheoDuLieu(`bao-cao|${tu}|${den}`, 20_000, async () => {
     // Kỳ trước dùng cùng độ dài để so sánh; chạy song song với kỳ hiện tại.
     const soNgayKy = soNgay(tu, den);
     const soSanhPromise = (async () => {
@@ -357,7 +362,7 @@ export async function GET(req: Request) {
     const soTheoId = (id: string) => theoId.get(id)?.soPhieu ?? "";
     const ngayTheoId = (id: string) => theoId.get(id)?.ngay ?? "";
 
-    return NextResponse.json({
+    return {
       tongQuan: {
         doanhThu,
         soPhieu: orders.length,
@@ -403,7 +408,9 @@ export async function GET(req: Request) {
           phieu: [...p.phieu].sort((a, b) => ngayTheoId(b).localeCompare(ngayTheoId(a))),
         }))
         .sort((a, b) => (coDungTien ? b.doanhThu - a.doanhThu : b.soLuongHang - a.soLuongHang)),
+    };
     });
+    return NextResponse.json(baoCao);
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 500 });
   }

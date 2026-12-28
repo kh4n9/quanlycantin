@@ -9,6 +9,7 @@ import {
   chuanHoaMauInThieu,
 } from "./mau-in";
 import { bamMatKhau } from "./auth";
+import { danhDauDuLieuDoi, nhoTheoDuLieu } from "./bo-nho-server";
 import { ngayVN } from "./format";
 import type { CanPhamGoiY, LineItem, LineInput, Order, Product, Settings } from "./types";
 
@@ -156,6 +157,7 @@ async function chuyenDuLieuTuFileJson(): Promise<void> {
 
     if (sanPham.length) await db.collection(COL.sanPham).insertMany(sanPham);
     if (phieu.length) await db.collection(COL.phieuBan).insertMany(phieu);
+    if (sanPham.length || phieu.length) danhDauDuLieuDoi();
     if (cu.settings) await luuCaiDat(cu.settings);
 
     // Đánh số phiếu tiếp nối đúng theo dữ liệu vừa chuyển
@@ -238,6 +240,7 @@ async function danhSoThuTuPhieuCu(): Promise<number> {
     // ordered: false để phiếu nào ghi được thì ghi, phiếu trùng số của máy chủ
     // khác để lần khởi động sau đánh tiếp thay vì hỏng cả mẻ.
     await db.collection(COL.phieuBan).bulkWrite(capNhat, { ordered: false });
+    danhDauDuLieuDoi();
   } catch (e) {
     console.warn("[db] Đánh số thứ tự phiếu cũ chưa trọn:", (e as Error).message);
   }
@@ -246,9 +249,11 @@ async function danhSoThuTuPhieuCu(): Promise<number> {
 
 /* ============================ Mặt hàng ============================ */
 
-export async function laySanPham(): Promise<Product[]> {
-  const db = await getDb();
-  return (await db.collection(COL.sanPham).find({}, KHONG_LAY_ID).toArray()) as unknown as Product[];
+export function laySanPham(): Promise<Product[]> {
+  return nhoTheoDuLieu("san-pham", 30_000, async () => {
+    const db = await getDb();
+    return (await db.collection(COL.sanPham).find({}, KHONG_LAY_ID).toArray()) as unknown as Product[];
+  });
 }
 
 export async function timSanPham(id: string): Promise<Product | null> {
@@ -260,18 +265,21 @@ export async function timSanPham(id: string): Promise<Product | null> {
 export async function themSanPham(sp: Product): Promise<Product> {
   const db = await getDb();
   await db.collection(COL.sanPham).insertOne({ ...sp });
+  danhDauDuLieuDoi();
   return sp;
 }
 
 export async function suaSanPham(id: string, patch: Partial<Product>): Promise<Product | null> {
   const db = await getDb();
   await db.collection(COL.sanPham).updateOne({ id }, { $set: patch });
+  danhDauDuLieuDoi();
   return timSanPham(id);
 }
 
 export async function xoaSanPham(id: string): Promise<void> {
   const db = await getDb();
   await db.collection(COL.sanPham).deleteOne({ id });
+  danhDauDuLieuDoi();
 }
 
 export async function sanPhamDaLenPhieu(id: string): Promise<boolean> {
@@ -378,31 +386,36 @@ function chuanHoaPhieu(doc: Record<string, unknown>): Order {
 const CHUA_XOA = { xoaLuc: { $in: ["", null] } };
 const DA_XOA = { xoaLuc: { $nin: ["", null] } };
 
-export async function layPhieuBan(loc: LocPhieu = {}): Promise<Order[]> {
-  const db = await getDb();
-  const dieuKien: Record<string, unknown> = {};
-  if (loc.tu || loc.den) {
-    const khoang: Record<string, string> = {};
-    if (loc.tu) khoang.$gte = loc.tu;
-    if (loc.den) khoang.$lte = loc.den;
-    dieuKien.ngay = khoang;
-  }
-  if (loc.hoTen) {
-    dieuKien.hoTen = new RegExp(`^${loc.hoTen.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i");
-  }
-  // Phiếu trong thùng rác không bao giờ lọt vào danh sách đang dùng
-  const ds = await db
-    .collection(COL.phieuBan)
-    .find({ $and: [dieuKien, CHUA_XOA] }, KHONG_LAY_ID)
-    .sort({ ngay: -1, createdAt: -1 })
-    .toArray();
-  return (ds as Record<string, unknown>[]).map(chuanHoaPhieu);
+export function layPhieuBan(loc: LocPhieu = {}): Promise<Order[]> {
+  const khoa = `phieu-ban|${loc.tu ?? ""}|${loc.den ?? ""}|${(loc.hoTen ?? "").trim().toLowerCase()}`;
+  return nhoTheoDuLieu(khoa, 20_000, async () => {
+    const db = await getDb();
+    const dieuKien: Record<string, unknown> = {};
+    if (loc.tu || loc.den) {
+      const khoang: Record<string, string> = {};
+      if (loc.tu) khoang.$gte = loc.tu;
+      if (loc.den) khoang.$lte = loc.den;
+      dieuKien.ngay = khoang;
+    }
+    if (loc.hoTen) {
+      dieuKien.hoTen = new RegExp(`^${loc.hoTen.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i");
+    }
+    // Phiếu trong thùng rác không bao giờ lọt vào danh sách đang dùng
+    const ds = await db
+      .collection(COL.phieuBan)
+      .find({ $and: [dieuKien, CHUA_XOA] }, KHONG_LAY_ID)
+      .sort({ ngay: -1, createdAt: -1 })
+      .toArray();
+    return (ds as Record<string, unknown>[]).map(chuanHoaPhieu);
+  });
 }
 
 /** Đếm số phiếu trong thùng rác mà không kéo nội dung phiếu về. */
-export async function demThungRac(): Promise<number> {
-  const db = await getDb();
-  return db.collection(COL.phieuBan).countDocuments(DA_XOA);
+export function demThungRac(): Promise<number> {
+  return nhoTheoDuLieu("dem-thung-rac", 15_000, async () => {
+    const db = await getDb();
+    return db.collection(COL.phieuBan).countDocuments(DA_XOA);
+  });
 }
 
 /** Danh sách phiếu đang nằm trong thùng rác, mới xoá lên đầu. */
@@ -445,6 +458,7 @@ export async function danhDauDaKiem(id: string, nguoiKiem: string, ghiChu: strin
     { $set: { kiemLuc: new Date().toISOString(), kiemBoi: nguoiKiem, kiemGhiChu: ghiChu } },
     { ...KHONG_LAY_ID, returnDocument: "after" },
   );
+  if (doc) danhDauDuLieuDoi();
   return doc ? chuanHoaPhieu(doc as Record<string, unknown>) : null;
 }
 
@@ -458,12 +472,14 @@ export async function boDanhDauKiem(id: string): Promise<Order | null> {
       { $set: { kiemLuc: "", kiemBoi: "", kiemGhiChu: "" } },
       { ...KHONG_LAY_ID, returnDocument: "after" },
     );
+  if (doc) danhDauDuLieuDoi();
   return doc ? chuanHoaPhieu(doc as Record<string, unknown>) : null;
 }
 
 export async function themPhieuBan(o: Order): Promise<Order> {
   const db = await getDb();
   await db.collection(COL.phieuBan).insertOne({ ...o });
+  danhDauDuLieuDoi();
   return o;
 }
 
@@ -472,6 +488,7 @@ export async function suaPhieuBan(id: string, patch: Partial<Order>): Promise<Or
   const doc = await db
     .collection(COL.phieuBan)
     .findOneAndUpdate({ id }, { $set: patch }, { ...KHONG_LAY_ID, returnDocument: "after" });
+  if (doc) danhDauDuLieuDoi();
   return doc ? chuanHoaPhieu(doc as Record<string, unknown>) : null;
 }
 
@@ -485,6 +502,7 @@ export async function xoaPhieuBan(id: string, nguoiXoa: string, lyDo: string): P
       { $set: { xoaLuc: new Date().toISOString(), xoaBoi: nguoiXoa, lyDoXoa: lyDo } },
       { ...KHONG_LAY_ID, returnDocument: "after" },
     );
+  if (doc) danhDauDuLieuDoi();
   return doc ? chuanHoaPhieu(doc as Record<string, unknown>) : null;
 }
 
@@ -498,6 +516,7 @@ export async function phucHoiPhieuBan(id: string): Promise<Order | null> {
       { $set: { xoaLuc: "", xoaBoi: "", lyDoXoa: "" } },
       { ...KHONG_LAY_ID, returnDocument: "after" },
     );
+  if (doc) danhDauDuLieuDoi();
   return doc ? chuanHoaPhieu(doc as Record<string, unknown>) : null;
 }
 
@@ -524,6 +543,7 @@ export async function ghiThieuHang(id: string, dsThieu: Record<string, number>):
   });
 
   await db.collection(COL.phieuBan).updateOne({ id }, { $set: { items } });
+  danhDauDuLieuDoi();
   return timPhieuBan(id);
 }
 
@@ -556,6 +576,7 @@ export async function ghiBuHang(
   });
 
   await db.collection(COL.phieuBan).updateOne({ id }, { $set: { items } });
+  danhDauDuLieuDoi();
   return timPhieuBan(id);
 }
 
@@ -602,6 +623,7 @@ export async function suaLanBuHang(
   });
 
   await db.collection(COL.phieuBan).updateOne({ id }, { $set: { items } });
+  danhDauDuLieuDoi();
   return timPhieuBan(id);
 }
 
@@ -626,6 +648,7 @@ export async function xoaLanBuHang(
   );
 
   await db.collection(COL.phieuBan).updateOne({ id }, { $set: { items } });
+  danhDauDuLieuDoi();
   return timPhieuBan(id);
 }
 
@@ -635,6 +658,7 @@ export async function xoaVinhVienPhieuBan(id: string): Promise<Order | null> {
   const phieu = await timPhieuBan(id);
   if (!phieu) return null;
   await db.collection(COL.phieuBan).deleteOne({ id });
+  danhDauDuLieuDoi();
   return phieu;
 }
 
@@ -642,40 +666,42 @@ export async function xoaVinhVienPhieuBan(id: string): Promise<Order | null> {
  * Danh sách can phạm suy ra từ các phiếu bán đã lập, dùng cho ô gợi ý.
  * Gộp theo họ tên (không phân biệt hoa thường, khoảng trắng thừa).
  */
-export async function danhSachCanPham(): Promise<CanPhamGoiY[]> {
-  const db = await getDb();
-  const ds = await db
-    .collection(COL.phieuBan)
-    .aggregate([
-      { $match: CHUA_XOA },
-      // Chỉ giữ các trường cần cho việc gom nhóm: bỏ mảng `items` (phần lớn dung
-      // lượng mỗi phiếu) trước khi sắp xếp và gom để đỡ bộ nhớ và băng thông.
-      { $project: { _id: 0, hoTen: 1, namSinh: 1, buongGiam: 1, ngay: 1, createdAt: 1 } },
-      { $sort: { ngay: 1, createdAt: 1 } },
-      {
-        $group: {
-          _id: {
-            $toLower: { $trim: { input: { $replaceAll: { input: "$hoTen", find: "  ", replacement: " " } } } },
+export function danhSachCanPham(): Promise<CanPhamGoiY[]> {
+  return nhoTheoDuLieu("danh-sach-can-pham", 30_000, async () => {
+    const db = await getDb();
+    const ds = await db
+      .collection(COL.phieuBan)
+      .aggregate([
+        { $match: CHUA_XOA },
+        // Chỉ giữ các trường cần cho việc gom nhóm: bỏ mảng `items` (phần lớn dung
+        // lượng mỗi phiếu) trước khi sắp xếp và gom để đỡ bộ nhớ và băng thông.
+        { $project: { _id: 0, hoTen: 1, namSinh: 1, buongGiam: 1, ngay: 1, createdAt: 1 } },
+        { $sort: { ngay: 1, createdAt: 1 } },
+        {
+          $group: {
+            _id: {
+              $toLower: { $trim: { input: { $replaceAll: { input: "$hoTen", find: "  ", replacement: " " } } } },
+            },
+            hoTen: { $last: "$hoTen" },
+            namSinh: { $last: "$namSinh" },
+            buongGiam: { $last: "$buongGiam" },
+            soLan: { $sum: 1 },
+            lanCuoi: { $last: "$ngay" },
           },
-          hoTen: { $last: "$hoTen" },
-          namSinh: { $last: "$namSinh" },
-          buongGiam: { $last: "$buongGiam" },
-          soLan: { $sum: 1 },
-          lanCuoi: { $last: "$ngay" },
         },
-      },
-      { $project: { _id: 0 } },
-      { $sort: { lanCuoi: -1 } },
-    ])
-    .toArray();
+        { $project: { _id: 0 } },
+        { $sort: { lanCuoi: -1 } },
+      ])
+      .toArray();
 
-  return (ds as unknown as CanPhamGoiY[]).map((c) => ({
-    hoTen: String(c.hoTen ?? "").trim(),
-    namSinh: Number(c.namSinh) || 0,
-    buongGiam: String(c.buongGiam ?? ""),
-    soLan: Number(c.soLan) || 0,
-    lanCuoi: String(c.lanCuoi ?? ""),
-  }));
+    return (ds as unknown as CanPhamGoiY[]).map((c) => ({
+      hoTen: String(c.hoTen ?? "").trim(),
+      namSinh: Number(c.namSinh) || 0,
+      buongGiam: String(c.buongGiam ?? ""),
+      soLan: Number(c.soLan) || 0,
+      lanCuoi: String(c.lanCuoi ?? ""),
+    }));
+  });
 }
 
 /* ============================ Sổ đếm & cài đặt ============================ */
@@ -689,6 +715,7 @@ export async function xoaHetDuLieu(): Promise<{ soHang: number; soPhieu: number 
   ]);
   await Promise.all([db.collection(COL.sanPham).deleteMany({}), db.collection(COL.phieuBan).deleteMany({})]);
   await db.collection(COL.dem).deleteMany({});
+  danhDauDuLieuDoi();
   return { soHang, soPhieu };
 }
 
@@ -702,20 +729,22 @@ const CAI_DAT_MAC_DINH: Settings = {
   mauInThieu: MAU_IN_THIEU_MAC_DINH,
 };
 
-export async function layCaiDat(): Promise<Settings> {
-  const db = await getDb();
-  const doc = await db.collection(COL.cauHinh).findOne({ khoa: "don_vi" }, { projection: { _id: 0 } });
-  if (!doc) {
-    return { ...CAI_DAT_MAC_DINH, mauIn: chuanHoaMauIn(null), mauInThieu: chuanHoaMauInThieu(null) };
-  }
-  return {
-    tenDonVi: String(doc.tenDonVi ?? ""),
-    diaChi: String(doc.diaChi ?? ""),
-    nguoiLapPhieu: String(doc.nguoiLapPhieu ?? ""),
-    soNgayGiuThungRac: Math.max(0, Math.round(Number(doc.soNgayGiuThungRac) || 0)),
-    mauIn: chuanHoaMauIn(doc.mauIn),
-    mauInThieu: chuanHoaMauInThieu(doc.mauInThieu),
-  };
+export function layCaiDat(): Promise<Settings> {
+  return nhoTheoDuLieu("cai-dat", 30_000, async () => {
+    const db = await getDb();
+    const doc = await db.collection(COL.cauHinh).findOne({ khoa: "don_vi" }, { projection: { _id: 0 } });
+    if (!doc) {
+      return { ...CAI_DAT_MAC_DINH, mauIn: chuanHoaMauIn(null), mauInThieu: chuanHoaMauInThieu(null) };
+    }
+    return {
+      tenDonVi: String(doc.tenDonVi ?? ""),
+      diaChi: String(doc.diaChi ?? ""),
+      nguoiLapPhieu: String(doc.nguoiLapPhieu ?? ""),
+      soNgayGiuThungRac: Math.max(0, Math.round(Number(doc.soNgayGiuThungRac) || 0)),
+      mauIn: chuanHoaMauIn(doc.mauIn),
+      mauInThieu: chuanHoaMauInThieu(doc.mauInThieu),
+    };
+  });
 }
 
 export async function luuCaiDat(patch: Partial<Settings>): Promise<Settings> {
@@ -728,6 +757,7 @@ export async function luuCaiDat(patch: Partial<Settings>): Promise<Settings> {
   if (patch.mauIn !== undefined) deLuu.mauIn = chuanHoaMauIn(patch.mauIn);
   if (patch.mauInThieu !== undefined) deLuu.mauInThieu = chuanHoaMauInThieu(patch.mauInThieu);
   await db.collection(COL.cauHinh).updateOne({ khoa: "don_vi" }, { $set: deLuu }, { upsert: true });
+  danhDauDuLieuDoi();
   return layCaiDat();
 }
 
@@ -747,6 +777,7 @@ export async function donThungRacQuaHan(): Promise<number> {
     .collection(COL.phieuBan)
     // $nin loại phiếu chưa xoá, $lt lọc theo mốc thời gian — gộp chung một trường
     .deleteMany({ xoaLuc: { $nin: ["", null], $lt: moc } });
+  if (kq.deletedCount > 0) danhDauDuLieuDoi();
   return kq.deletedCount;
 }
 

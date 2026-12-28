@@ -137,6 +137,51 @@ export function chuanHoaNguoiDung(doc: Record<string, unknown>): NguoiDung {
   };
 }
 
+/**
+ * Bộ nhớ tạm người dùng theo id, sống rất ngắn.
+ *
+ * Mỗi yêu cầu API đều phải xác thực phiên; đọc lại MongoDB mỗi lần làm mọi
+ * thao tác chậm thêm một vòng mạng. Giữ kết quả vài giây giúp các màn hình gọi
+ * nhiều API song song (hoặc gõ lọc liên tiếp) không phải hỏi lại cùng một bản
+ * ghi. Mọi thao tác đổi tài khoản / quyền / mật khẩu đều xoá bộ nhớ này.
+ */
+const HAN_NGUOI_DUNG_MS = 15_000;
+const TOI_DA_NGUOI_DUNG = 500;
+
+type MucNguoiDung = { luc: number; nd: NguoiDung | null };
+
+declare global {
+  var __boNhoNguoiDung: Map<string, MucNguoiDung> | undefined;
+}
+
+function boNhoNguoiDung(): Map<string, MucNguoiDung> {
+  if (!globalThis.__boNhoNguoiDung) globalThis.__boNhoNguoiDung = new Map();
+  return globalThis.__boNhoNguoiDung;
+}
+
+/** Xoá bộ nhớ tạm người dùng sau khi đổi tài khoản, quyền hoặc mật khẩu. */
+export function xoaBoNhoNguoiDung(id?: string): void {
+  const map = boNhoNguoiDung();
+  if (!id) {
+    map.clear();
+    return;
+  }
+  map.delete(id);
+}
+
+async function timNguoiDungTheoIdCoNho(id: string): Promise<NguoiDung | null> {
+  const map = boNhoNguoiDung();
+  const cu = map.get(id);
+  if (cu && Date.now() - cu.luc < HAN_NGUOI_DUNG_MS) return cu.nd;
+  const nd = await timNguoiDungTheoId(id);
+  if (!map.has(id) && map.size >= TOI_DA_NGUOI_DUNG) {
+    const dau = map.keys().next();
+    if (!dau.done) map.delete(dau.value);
+  }
+  map.set(id, { luc: Date.now(), nd });
+  return nd;
+}
+
 /** Người dùng của phiên hiện tại, null nếu chưa đăng nhập. */
 export async function nguoiDungHienTai(): Promise<NguoiDung | null> {
   const kho = await cookies();
@@ -144,7 +189,7 @@ export async function nguoiDungHienTai(): Promise<NguoiDung | null> {
   if (!token) return null;
   const phien = await docPhien(token);
   if (!phien) return null;
-  const nd = await timNguoiDungTheoId(phien.uid);
+  const nd = await timNguoiDungTheoIdCoNho(phien.uid);
   if (!nd || !nd.dangHoatDong) return null;
   return nd;
 }
