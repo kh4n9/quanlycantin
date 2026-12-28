@@ -46,6 +46,7 @@ export function HopChiTietPhieu({
   const { coQuyen } = useStore();
   const { xemTruoc } = useInPhieu();
   const duocSua = coQuyen("sua_phieu");
+  const duocBu = coQuyen("bu_hang");
 
   const [phieu, setPhieu] = useState<Order | null>(() =>
     orderId && banDau && banDau.id === orderId ? banDau : null,
@@ -157,9 +158,9 @@ export function HopChiTietPhieu({
                 <BieuTuong ten="in" className="h-4 w-4" /> In phiếu
               </Nut>
             )}
-            {duocSua && phieu && tongThieu > 0 && (
+            {(duocBu || duocSua) && phieu && tongThieu > 0 && (
               <Nut onClick={() => setMoThieu(true)} disabled={moSua}>
-                <BieuTuong ten="canh" className="h-4 w-4" /> Bù hàng thiếu
+                <BieuTuong ten="canh" className="h-4 w-4" /> {duocBu ? "Bù hàng thiếu" : "Ghi hàng thiếu"}
               </Nut>
             )}
             {duocSua && phieu && (
@@ -345,6 +346,8 @@ export function HopChiTietPhieu({
           phieu={phieu}
           dong={() => setMoThieu(false)}
           onLuu={capNhatThieu}
+          choPhepBu={duocBu}
+          choPhepSuaThieu={duocSua}
         />
       )}
 

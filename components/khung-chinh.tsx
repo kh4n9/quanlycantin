@@ -81,7 +81,7 @@ const MUC: Muc[] = [
     tenNgan: "Hàng thiếu",
     icon: "canh",
     moTa: "Theo dõi phiếu còn thiếu hàng, ghi bù và in danh sách cần phát",
-    quyen: "xem_phieu",
+    quyen: "xem_hang_thieu",
   },
   {
     khoa: "kiem",
@@ -500,7 +500,7 @@ export function KhungChinh({ nguoiDung }: { nguoiDung: NguoiDungCongKhai }) {
                 <div key={mucHienTai} className="mo-to">
                   {mucHienTai === "ban" && coQuyen("ban_hang") && <ManBanHang />}
                   {mucHienTai === "phieu" && coQuyen("xem_phieu") && <ManPhieuBan onSangBanHang={() => chonMuc("ban")} />}
-                  {mucHienTai === "hangthieu" && coQuyen("xem_phieu") && (
+                  {mucHienTai === "hangthieu" && coQuyen("xem_hang_thieu") && (
                     <ManHangThieu onSangPhieu={() => chonMuc("phieu")} />
                   )}
                   {mucHienTai === "kiem" && coQuyen("kiem_phieu") && <ManKiemPhieu />}

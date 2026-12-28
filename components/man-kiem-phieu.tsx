@@ -17,6 +17,7 @@ type LocKiem = "chua_kiem" | "da_kiem" | "tat_ca";
 export function ManKiemPhieu() {
   const { coQuyen } = useStore();
   const duocSua = coQuyen("sua_phieu");
+  const duocBu = coQuyen("bu_hang");
 
   const [tu, setTu] = useState(homNay());
   const [den, setDen] = useState(homNay());
@@ -475,7 +476,7 @@ export function ManKiemPhieu() {
                     />
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {tongThieu > 0 && duocSua && (
+                    {tongThieu > 0 && duocBu && (
                       <Nut
                         co="lg"
                         onClick={() => setMoThieu(true)}
@@ -558,6 +559,8 @@ export function ManKiemPhieu() {
           phieu={dangChon}
           dong={() => setMoThieu(false)}
           onLuu={(o) => setDs((cu) => cu.map((x) => (x.id === o.id ? o : x)))}
+          choPhepBu={duocBu}
+          choPhepSuaThieu={duocSua}
         />
       )}
 

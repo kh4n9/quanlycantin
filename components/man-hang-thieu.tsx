@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useDeferredValue, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { apiClient, type BaoCao } from "@/lib/client";
 import { dauThang, homNay, khop, luiNgay, ngayVN, so } from "@/lib/format";
@@ -10,6 +10,7 @@ import { useStore } from "@/lib/store";
 import { conThieu, phieuConThieu } from "@/lib/thieu-hang";
 import type { KieuInThieu, LineItem, Order } from "@/lib/types";
 import { useDaMount, useNap } from "@/lib/use-nap";
+import { HopBuHangLoat, type PhieuBuLoat } from "./hop-bu-hang-loat";
 import { HopChiTietPhieu } from "./hop-chi-tiet-phieu";
 import { HopThieuHang } from "./hop-thieu-hang";
 import { PhieuThieu } from "./in-thieu";
@@ -61,17 +62,21 @@ type MatHangTrongKy = {
 
 const MOI_TRANG = 25;
 
+/** Tập rỗng dùng chung để tránh tạo Set mới mỗi lần render khi chưa chọn phiếu nào. */
+const KHONG_CHON: Set<string> = new Set();
+
 /**
  * Màn hình Hàng thiếu.
  *
  * Chỉ lấy những phiếu bán còn nợ hàng can phạm (conThieu > 0) để xử lý bù hàng
  * ngay tại đây, đồng thời gom theo mặt hàng để biết hàng về thì cần bù cho ai.
- * Dữ liệu lấy từ danh sách phiếu bán nên mọi thao tác bù/sửa đều dùng chung
- * luồng và quyền với Sổ phiếu bán.
+ * Màn hình dùng quyền riêng: `xem_hang_thieu` để xem/in danh sách, `bu_hang`
+ * để bù hàng (kể cả bù hàng hàng loạt); ghi số lượng thiếu vẫn thuộc `sua_phieu`.
  */
 export function ManHangThieu({ onSangPhieu }: { onSangPhieu?: () => void }) {
   const { coQuyen, settings } = useStore();
   const duocSua = coQuyen("sua_phieu");
+  const duocBu = coQuyen("bu_hang");
 
   // Để trống cả hai mốc ngày nghĩa là xem toàn bộ các khoản còn thiếu, kể cả
   // phiếu cũ từ tháng trước — hàng nợ không tự hết theo kỳ báo cáo.
@@ -86,6 +91,13 @@ export function ManHangThieu({ onSangPhieu }: { onSangPhieu?: () => void }) {
   const [phieuChiTiet, setPhieuChiTiet] = useState<Order | null>(null);
   const [kieuIn, setKieuIn] = useState<KieuInThieu>(settings.mauInThieu.kieuIn);
   const [xemTruoc, setXemTruoc] = useState(false);
+  // Phiếu đang tích chọn để bù hàng hàng loạt; gắn với khoá bộ lọc để đổi bộ
+  // lọc là tự bỏ lựa chọn cũ.
+  const [chon, setChon] = useState<{ khoa: string; ids: Set<string> }>({
+    khoa: "",
+    ids: KHONG_CHON,
+  });
+  const [dsBuLoat, setDsBuLoat] = useState<PhieuBuLoat[] | null>(null);
 
   // Chỉ phản hồi của lần tải mới nhất được phép cập nhật màn hình.
   const lanNap = useRef(0);
@@ -263,6 +275,46 @@ export function ManHangThieu({ onSangPhieu }: { onSangPhieu?: () => void }) {
     [dsPhieu.length, dsMatHang.length, cacDong],
   );
 
+  /* ------------------------------ Chọn hàng loạt ------------------------------ */
+
+  const khoaChon = [tu, den, qDung, monDung].join("|");
+  const daChon = chon.khoa === khoaChon ? chon.ids : KHONG_CHON;
+  const phieuDangChon = useMemo(
+    () => dsPhieu.filter((nh) => daChon.has(nh.order.id)),
+    [dsPhieu, daChon],
+  );
+  const tongDangChon = useMemo(
+    () => ({
+      soPhieu: phieuDangChon.length,
+      soLuong: phieuDangChon.reduce((s, nh) => s + nh.tong, 0),
+    }),
+    [phieuDangChon],
+  );
+
+  const datChon = useCallback(
+    (capNhat: (cu: Set<string>) => Set<string>) => {
+      setChon((cu) => ({
+        khoa: khoaChon,
+        ids: capNhat(cu.khoa === khoaChon ? cu.ids : KHONG_CHON),
+      }));
+    },
+    [khoaChon],
+  );
+
+  const doiChon = (id: string) => {
+    datChon((cu) => {
+      const moi = new Set(cu);
+      if (moi.has(id)) moi.delete(id);
+      else moi.add(id);
+      return moi;
+    });
+  };
+
+  const chonTatCa = () =>
+    setChon({ khoa: khoaChon, ids: new Set(dsPhieu.map((nh) => nh.order.id)) });
+
+  const boChon = () => setChon({ khoa: khoaChon, ids: KHONG_CHON });
+
   /* ------------------------------ Phân trang ------------------------------ */
 
   const dsDangXem = kieuXem === "phieu" ? dsPhieu : dsMatHang;
@@ -275,17 +327,68 @@ export function ManHangThieu({ onSangPhieu }: { onSangPhieu?: () => void }) {
   const phieuTrang = dsPhieu.slice((trangHien - 1) * MOI_TRANG, trangHien * MOI_TRANG);
   const matHangTrang = dsMatHang.slice((trangHien - 1) * MOI_TRANG, trangHien * MOI_TRANG);
 
+  const tatCaTrenTrang = phieuTrang.length > 0 && phieuTrang.every((nh) => daChon.has(nh.order.id));
+  const motPhanTrenTrang = phieuTrang.some((nh) => daChon.has(nh.order.id)) && !tatCaTrenTrang;
+
+  const chonTrang = () => {
+    datChon((cu) => {
+      const moi = new Set(cu);
+      if (tatCaTrenTrang) {
+        for (const nh of phieuTrang) moi.delete(nh.order.id);
+      } else {
+        for (const nh of phieuTrang) moi.add(nh.order.id);
+      }
+      return moi;
+    });
+  };
+
   /* ------------------------------ Cập nhật dữ liệu ------------------------------ */
 
-  const capNhatPhieu = useCallback((o: Order) => {
-    setDs((cu) => cu.map((x) => (x.id === o.id ? o : x)));
-    setPhieuXuLy((cu) => (cu && cu.id === o.id ? o : cu));
-    setPhieuChiTiet((cu) => (cu && cu.id === o.id ? o : cu));
-  }, []);
+  const capNhatPhieu = useCallback(
+    (o: Order) => {
+      setDs((cu) => cu.map((x) => (x.id === o.id ? o : x)));
+      setPhieuXuLy((cu) => (cu && cu.id === o.id ? o : cu));
+      setPhieuChiTiet((cu) => (cu && cu.id === o.id ? o : cu));
+      // Phiếu đã bù đủ thì bỏ khỏi lựa chọn hàng loạt
+      if (phieuConThieu(o) <= 0) {
+        setChon((cu) =>
+          cu.khoa === khoaChon && cu.ids.has(o.id)
+            ? { khoa: cu.khoa, ids: new Set([...cu.ids].filter((id) => id !== o.id)) }
+            : cu,
+        );
+      }
+    },
+    [khoaChon],
+  );
 
   const locTheoMon = (productId: string) => {
     setMonLoc(productId);
     setKieuXem("phieu");
+  };
+
+  /** Mở hộp bù hàng hàng loạt cho các nhóm phiếu đang chọn/hiển thị. */
+  const moBuLoatPhieu = (dsNhom: NhomPhieu[]) => {
+    if (dsNhom.length === 0) return;
+    setDsBuLoat(
+      dsNhom.map((nh) => ({
+        order: nh.order,
+        dong: nh.dong.map((d) => ({ item: d.item, con: d.con })),
+      })),
+    );
+  };
+
+  /** Bù hàng loạt mọi phiếu còn thiếu một mặt hàng (chỉ món đó). */
+  const moBuLoatMatHang = (h: NhomMatHang) => {
+    const theoPhieu = new Map<string, PhieuBuLoat>();
+    for (const d of h.dong) {
+      let p = theoPhieu.get(d.order.id);
+      if (!p) {
+        p = { order: d.order, dong: [] };
+        theoPhieu.set(d.order.id, p);
+      }
+      p.dong.push({ item: d.item, con: d.con });
+    }
+    if (theoPhieu.size > 0) setDsBuLoat([...theoPhieu.values()]);
   };
 
   /* ------------------------------ Dữ liệu in ------------------------------ */
@@ -476,6 +579,17 @@ export function ManHangThieu({ onSangPhieu }: { onSangPhieu?: () => void }) {
             <span className="font-mono text-[10px] tracking-[0.03em] text-muc-mo uppercase">
               {dangTai ? "Đang tải…" : `${so(tong.soPhieu)} phiếu · ${so(tong.soLuong)} đơn vị`}
             </span>
+            {duocBu && kieuXem === "phieu" && dsPhieu.length > 0 && (
+              <button
+                type="button"
+                onClick={phieuDangChon.length === dsPhieu.length ? boChon : chonTatCa}
+                className="rounded-md border border-ke-dam bg-white px-2 py-1 text-[11.5px] font-medium text-muc-nhat shadow-xs transition hover:border-muc/40 hover:text-muc"
+              >
+                {phieuDangChon.length === dsPhieu.length
+                  ? "Bỏ chọn tất cả"
+                  : `Chọn tất cả ${so(dsPhieu.length)} phiếu`}
+              </button>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -514,9 +628,50 @@ export function ManHangThieu({ onSangPhieu }: { onSangPhieu?: () => void }) {
         {baoCaoIn && (
           <div className="border-b border-ke/70 bg-giay/60 px-3.5 py-1.5 font-mono text-[10px] tracking-[0.03em] text-muc-nhat">
             {kieuXem === "phieu"
-              ? "Bấm vào phiếu để mở chi tiết; nút “Bù hàng” ghi nhận hàng đã bù hoặc sửa số lượng thiếu."
-              : "Bấm vào mặt hàng để chuyển sang danh sách phiếu cần bù món đó."}
+              ? duocBu
+                ? "Bấm vào phiếu để mở chi tiết; tích chọn nhiều phiếu để bù hàng hàng loạt."
+                : "Bấm vào phiếu để mở chi tiết và xem các món còn thiếu."
+              : duocBu
+                ? "Bấm vào mặt hàng để xem các phiếu cần bù, hoặc bấm “Bù hết” để bù hàng loạt món đó."
+                : "Bấm vào mặt hàng để chuyển sang danh sách phiếu cần bù món đó."}
             {kieuInMoTa ? ` Kiểu in: ${kieuInMoTa.charAt(0).toLowerCase()}${kieuInMoTa.slice(1)}.` : ""}
+          </div>
+        )}
+
+        {duocBu && phieuDangChon.length > 0 && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-ke bg-moc-nhat/50 px-3.5 py-2">
+            <span className="text-[12.5px] font-semibold text-muc">
+              Đã chọn {so(tongDangChon.soPhieu)} phiếu
+            </span>
+            <span className="font-mono text-[10.5px] tracking-[0.01em] text-muc-nhat">
+              Còn thiếu {so(tongDangChon.soLuong)} đơn vị
+            </span>
+            <button
+              type="button"
+              onClick={boChon}
+              className="text-[12px] text-muc-nhat underline-offset-2 hover:text-muc hover:underline"
+            >
+              Bỏ chọn
+            </button>
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              {phieuDangChon.length < dsPhieu.length && (
+                <button
+                  type="button"
+                  onClick={chonTatCa}
+                  className="text-[12px] text-muc-nhat underline-offset-2 hover:text-muc hover:underline"
+                >
+                  Chọn tất cả {so(dsPhieu.length)} phiếu
+                </button>
+              )}
+              <Nut
+                co="sm"
+                kieu="chinh"
+                onClick={() => moBuLoatPhieu(phieuDangChon)}
+                title="Mở hộp bù hàng cho các phiếu đã chọn"
+              >
+                <BieuTuong ten="canh" className="h-3.5 w-3.5" /> Bù hàng hàng loạt ({so(phieuDangChon.length)})
+              </Nut>
+            </div>
           </div>
         )}
 
@@ -553,6 +708,16 @@ export function ManHangThieu({ onSangPhieu }: { onSangPhieu?: () => void }) {
               <Table className="w-full min-w-[980px] border-collapse text-sm">
                 <TableHeader className="sticky top-0 z-10 bg-giay/95 font-mono text-[10px] tracking-[0.08em] text-muc-mo uppercase backdrop-blur">
                   <TableRow className="[&>th]:border-b [&>th]:border-ke [&>th]:px-3 [&>th]:py-2.5 [&>th]:font-medium">
+                    {duocBu && (
+                      <TableHead className="w-10 text-center">
+                        <OTich
+                          checked={tatCaTrenTrang}
+                          indeterminate={motPhanTrenTrang}
+                          onChange={chonTrang}
+                          ariaLabel="Chọn tất cả phiếu trên trang"
+                        />
+                      </TableHead>
+                    )}
                     <TableHead className="w-40">Số phiếu</TableHead>
                     <TableHead className="w-28">Ngày</TableHead>
                     <TableHead className="w-48">Can phạm</TableHead>
@@ -563,13 +728,26 @@ export function ManHangThieu({ onSangPhieu }: { onSangPhieu?: () => void }) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {phieuTrang.map((nh) => (
+                  {phieuTrang.map((nh) => {
+                    const dangChon = daChon.has(nh.order.id);
+                    return (
                     <TableRow
                       key={nh.order.id}
                       onClick={() => setPhieuChiTiet(nh.order)}
                       title="Bấm để xem chi tiết phiếu, bù hàng hoặc chỉnh sửa"
-                      className="cursor-pointer align-top [&>td]:border-b [&>td]:border-ke/60 [&>td]:px-3 [&>td]:py-2.5 hover:bg-giay/70"
+                      className={`cursor-pointer align-top [&>td]:border-b [&>td]:border-ke/60 [&>td]:px-3 [&>td]:py-2.5 ${
+                        dangChon ? "bg-moc-nhat/50" : "hover:bg-giay/70"
+                      }`}
                     >
+                      {duocBu && (
+                        <TableCell onClick={(e) => e.stopPropagation()} className="text-center">
+                          <OTich
+                            checked={dangChon}
+                            onChange={() => doiChon(nh.order.id)}
+                            ariaLabel={`Chọn phiếu ${nh.order.soPhieu}`}
+                          />
+                        </TableCell>
+                      )}
                       <TableCell>
                         <div className="so text-[11.5px] font-medium text-muc">{nh.order.soPhieu}</div>
                         {nh.order.soThuTu > 0 && (
@@ -615,7 +793,7 @@ export function ManHangThieu({ onSangPhieu }: { onSangPhieu?: () => void }) {
                         </div>
                       </TableCell>
                       <TableCell onClick={(e) => e.stopPropagation()} className="text-right">
-                        {duocSua ? (
+                        {duocBu ? (
                           <Nut
                             co="sm"
                             kieu="chinh"
@@ -631,11 +809,12 @@ export function ManHangThieu({ onSangPhieu }: { onSangPhieu?: () => void }) {
                         )}
                       </TableCell>
                     </TableRow>
-                  ))}
+                    );
+                  })}
                 </TableBody>
                 <TableFooter className="sticky bottom-0 bg-giay/95 backdrop-blur">
                   <TableRow className="[&>td]:border-t [&>td]:border-ke [&>td]:px-3 [&>td]:py-2.5">
-                    <TableCell colSpan={5} className="text-[12px] font-medium text-muc-nhat">
+                    <TableCell colSpan={duocBu ? 6 : 5} className="text-[12px] font-medium text-muc-nhat">
                       {soTrang > 1 ? `Trang ${so(trangHien)}/${so(soTrang)} · ` : ""}
                       Tổng {so(dsPhieu.length)} phiếu · {so(dsMatHang.length)} mặt hàng còn thiếu
                     </TableCell>
@@ -667,7 +846,7 @@ export function ManHangThieu({ onSangPhieu }: { onSangPhieu?: () => void }) {
                     <TableHead className="w-20 text-center">Số phiếu</TableHead>
                     <TableHead>Can phạm cần bù</TableHead>
                     <TableHead className="w-24 text-right">Còn thiếu</TableHead>
-                    <TableHead className="w-28" />
+                    <TableHead className="w-36" />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -707,9 +886,20 @@ export function ManHangThieu({ onSangPhieu }: { onSangPhieu?: () => void }) {
                         {so(h.conThieu)}
                       </TableCell>
                       <TableCell onClick={(e) => e.stopPropagation()} className="text-right">
-                        <Nut co="sm" kieu="mo" onClick={() => locTheoMon(h.productId)}>
-                          <BieuTuong ten="xem" className="h-3.5 w-3.5" /> Xem phiếu
-                        </Nut>
+                        {duocBu ? (
+                          <Nut
+                            co="sm"
+                            kieu="mo"
+                            onClick={() => moBuLoatMatHang(h)}
+                            title={`Bù hàng loạt cho ${so(h.soPhieu)} phiếu còn thiếu ${h.ten}`}
+                          >
+                            <BieuTuong ten="canh" className="h-3.5 w-3.5" /> Bù hết ({so(h.soPhieu)})
+                          </Nut>
+                        ) : (
+                          <Nut co="sm" kieu="mo" onClick={() => locTheoMon(h.productId)}>
+                            <BieuTuong ten="xem" className="h-3.5 w-3.5" /> Xem phiếu
+                          </Nut>
+                        )}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -746,6 +936,18 @@ export function ManHangThieu({ onSangPhieu }: { onSangPhieu?: () => void }) {
           phieu={phieuXuLy}
           dong={() => setPhieuXuLy(null)}
           onLuu={capNhatPhieu}
+          choPhepBu={duocBu}
+          choPhepSuaThieu={duocSua}
+        />
+      )}
+
+      {/* Hộp bù hàng hàng loạt cho nhiều phiếu đã chọn */}
+      {dsBuLoat && (
+        <HopBuHangLoat
+          ds={dsBuLoat}
+          dong={() => setDsBuLoat(null)}
+          onLuu={capNhatPhieu}
+          onXong={boChon}
         />
       )}
 
@@ -820,5 +1022,35 @@ export function ManHangThieu({ onSangPhieu }: { onSangPhieu?: () => void }) {
         </div>
       )}
     </div>
+  );
+}
+
+/* ------------------------------ Ô tích 3 trạng thái ------------------------------ */
+
+/** Ô tích có trạng thái "chọn một phần" — dùng cho ô chọn cả trang phiếu. */
+function OTich({
+  checked,
+  indeterminate = false,
+  onChange,
+  ariaLabel,
+}: {
+  checked: boolean;
+  indeterminate?: boolean;
+  onChange: () => void;
+  ariaLabel: string;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = indeterminate;
+  }, [indeterminate]);
+  return (
+    <input
+      ref={ref}
+      type="checkbox"
+      checked={checked}
+      onChange={onChange}
+      aria-label={ariaLabel}
+      className="h-4 w-4 shrink-0 cursor-pointer accent-muc"
+    />
   );
 }

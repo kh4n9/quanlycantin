@@ -34,6 +34,7 @@ export function ManPhieuBan({ onSangBanHang }: { onSangBanHang: () => void }) {
   const { xemTruoc } = useInPhieu();
   const { coQuyen } = useStore();
   const duocSua = coQuyen("sua_phieu");
+  const duocBu = coQuyen("bu_hang");
   const duocXoa = coQuyen("xoa_phieu");
   const duocBan = coQuyen("ban_hang");
   const [ds, setDs] = useState<Order[]>([]);
@@ -236,13 +237,13 @@ export function ManPhieuBan({ onSangBanHang }: { onSangBanHang: () => void }) {
   /** Cụm nút thao tác dùng chung cho bảng trên máy tính và danh sách thẻ trên điện thoại */
   const thaoTacPhieu = (o: Order) => (
     <div className="flex items-center justify-end gap-1">
-      {duocSua && (
+      {(duocSua || (duocBu && thieuCua(o) > 0)) && (
         <Nut
           kieu="mo"
           co="sm"
           onClick={() => chiMoMot("thieu", o)}
           title={
-            thieuCua(o) > 0
+            duocBu && thieuCua(o) > 0
               ? `Còn thiếu ${so(thieuCua(o))} đơn vị — bấm để ghi bù`
               : "Ghi hàng thiếu"
           }
@@ -635,6 +636,8 @@ export function ManPhieuBan({ onSangBanHang }: { onSangBanHang: () => void }) {
             setDs((cu) => cu.map((x) => (x.id === o.id ? o : x)));
             setPhieuThieu(o);
           }}
+          choPhepBu={duocBu}
+          choPhepSuaThieu={duocSua}
         />
       )}
 

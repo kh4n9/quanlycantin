@@ -3,6 +3,8 @@ export const TEN_QUYEN = {
   xem_phieu: "Xem phiếu bán",
   ban_hang: "Lập phiếu bán",
   sua_phieu: "Sửa phiếu bán",
+  xem_hang_thieu: "Xem hàng thiếu",
+  bu_hang: "Bù hàng",
   kiem_phieu: "Kiểm phiếu",
   phat_hang: "Phát hàng",
   xoa_phieu: "Xoá phiếu bán",
@@ -21,7 +23,9 @@ export const DS_QUYEN = Object.keys(TEN_QUYEN) as Quyen[];
 export const MO_TA_QUYEN: Record<Quyen, string> = {
   xem_phieu: "Xem danh sách phiếu bán, xem lại và in phiếu",
   ban_hang: "Lập phiếu bán mới cho can phạm",
-  sua_phieu: "Sửa nội dung phiếu bán đã lập",
+  sua_phieu: "Sửa nội dung phiếu bán, ghi số lượng hàng còn thiếu",
+  xem_hang_thieu: "Xem phiếu còn thiếu hàng, lọc và in danh sách hàng thiếu",
+  bu_hang: "Ghi nhận bù hàng cho phiếu còn thiếu, kể cả bù hàng hàng loạt",
   kiem_phieu: "Rà soát lại số lượng, đánh dấu phiếu đã kiểm",
   phat_hang: "Tích chọn mặt hàng cần phát và in danh sách đem đi phát",
   xoa_phieu: "Xoá phiếu bán khỏi hệ thống",
@@ -36,6 +40,7 @@ export const MO_TA_QUYEN: Record<Quyen, string> = {
 /** Quyền gom theo nhóm để hiển thị cho dễ đọc. */
 export const NHOM_QUYEN: { nhom: string; quyen: Quyen[] }[] = [
   { nhom: "Phiếu bán", quyen: ["xem_phieu", "ban_hang", "sua_phieu", "kiem_phieu", "phat_hang", "xoa_phieu"] },
+  { nhom: "Hàng thiếu", quyen: ["xem_hang_thieu", "bu_hang"] },
   { nhom: "Tra cứu và báo cáo", quyen: ["xem_can_pham", "xem_bao_cao"] },
   { nhom: "Danh mục", quyen: ["quan_ly_mat_hang"] },
   { nhom: "Hệ thống", quyen: ["xem_nhat_ky", "sua_cai_dat", "quan_ly_tai_khoan"] },
@@ -53,6 +58,8 @@ export const QUYEN_DAY_DU: Quyen[] = [...DS_QUYEN];
 export const QUYEN_KEM_THEO: Partial<Record<Quyen, Quyen[]>> = {
   ban_hang: ["xem_phieu", "xem_can_pham"],
   sua_phieu: ["xem_phieu", "xem_can_pham"],
+  xem_hang_thieu: ["xem_phieu"],
+  bu_hang: ["xem_hang_thieu"],
   kiem_phieu: ["xem_phieu"],
   xoa_phieu: ["xem_phieu"],
   xem_can_pham: ["xem_phieu"],
@@ -127,11 +134,13 @@ const VAI_TRO_GOC: VaiTro[] = [
   {
     ma: "quan_ly",
     ten: "Quản lý căn tin",
-    moTa: "Bán hàng, sửa/kiểm/xoá phiếu, mặt hàng, báo cáo, cài đặt",
+    moTa: "Bán hàng, sửa/kiểm/xoá phiếu, xem và bù hàng thiếu, mặt hàng, báo cáo, cài đặt",
     quyen: [
       "xem_phieu",
       "ban_hang",
       "sua_phieu",
+      "xem_hang_thieu",
+      "bu_hang",
       "kiem_phieu",
       "phat_hang",
       "xoa_phieu",
@@ -145,20 +154,20 @@ const VAI_TRO_GOC: VaiTro[] = [
   {
     ma: "thu_ngan",
     ten: "Thu ngân",
-    moTa: "Lập phiếu bán, xem lại và sửa phiếu",
-    quyen: ["xem_phieu", "ban_hang", "sua_phieu"],
+    moTa: "Lập phiếu bán, xem lại, sửa phiếu và bù hàng thiếu",
+    quyen: ["xem_phieu", "ban_hang", "sua_phieu", "xem_hang_thieu", "bu_hang"],
   },
   {
     ma: "kiem_phieu",
     ten: "Kiểm phiếu",
-    moTa: "Xem và kiểm phiếu, sửa số lượng khi phát hiện sai",
-    quyen: ["xem_phieu", "kiem_phieu", "sua_phieu"],
+    moTa: "Xem và kiểm phiếu, sửa số lượng khi phát hiện sai, bù hàng thiếu",
+    quyen: ["xem_phieu", "kiem_phieu", "sua_phieu", "xem_hang_thieu", "bu_hang"],
   },
   {
     ma: "chi_xem",
     ten: "Chỉ xem",
-    moTa: "Xem phiếu, can phạm và báo cáo, in danh sách phát, không sửa gì",
-    quyen: ["xem_phieu", "xem_can_pham", "xem_bao_cao", "phat_hang"],
+    moTa: "Xem phiếu, can phạm, hàng thiếu và báo cáo, in danh sách phát, không sửa gì",
+    quyen: ["xem_phieu", "xem_can_pham", "xem_bao_cao", "xem_hang_thieu", "phat_hang"],
   },
 ];
 

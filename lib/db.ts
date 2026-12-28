@@ -63,6 +63,7 @@ async function chayKhoiTao(): Promise<void> {
 
   await taoQuanTriDauTien();
   await capQuyenPhatHangCu();
+  await capQuyenHangThieuCu();
   await chuyenDuLieuTuFileJson();
   // Đánh số bù cho phiếu cũ không được phép chặn cả ứng dụng: lỗi ở đây chỉ ghi
   // log và để lần khởi động sau làm tiếp.
@@ -130,6 +131,42 @@ async function capQuyenPhatHangCu(): Promise<void> {
     );
   if (kq.modifiedCount > 0) {
     console.log(`[db] Đã cấp quyền Phát hàng cho ${kq.modifiedCount} tài khoản cũ`);
+  }
+}
+
+/**
+ * Cấp quyền Hàng thiếu / Bù hàng cho tài khoản cũ — chạy đúng một lần.
+ *
+ * Trước khi tách thành quyền riêng, màn Hàng thiếu và thao tác bù hàng nằm sau
+ * quyền Xem phiếu / Sửa phiếu. Giữ nguyên khả năng cho những tài khoản đã có
+ * các quyền đó; quản trị viên vẫn có thể bỏ lại sau này nhờ mốc trong cấu hình.
+ */
+async function capQuyenHangThieuCu(): Promise<void> {
+  const db = await getDb();
+  const moc = { khoa: "da_cap_quyen_hang_thieu" };
+  if (await db.collection(COL.cauHinh).findOne(moc)) return;
+
+  const nguoiDung = db.collection(COL.nguoiDung);
+  const themXem = await nguoiDung.updateMany(
+    { $and: [{ quyen: "xem_phieu" }, { quyen: { $ne: "xem_hang_thieu" } }] },
+    { $addToSet: { quyen: "xem_hang_thieu" } },
+  );
+  const themBu = await nguoiDung.updateMany(
+    { $and: [{ quyen: "sua_phieu" }, { quyen: { $ne: "bu_hang" } }] },
+    { $addToSet: { quyen: "bu_hang" } },
+  );
+  await db
+    .collection(COL.cauHinh)
+    .updateOne(
+      moc,
+      { $setOnInsert: { ...moc, luc: new Date().toISOString() } },
+      { upsert: true },
+    );
+  if (themXem.modifiedCount > 0 || themBu.modifiedCount > 0) {
+    console.log(
+      `[db] Đã cấp quyền Hàng thiếu cho ${themXem.modifiedCount} tài khoản, ` +
+        `quyền Bù hàng cho ${themBu.modifiedCount} tài khoản cũ`,
+    );
   }
 }
 

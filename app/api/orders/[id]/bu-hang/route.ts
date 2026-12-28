@@ -13,7 +13,7 @@ const daBu = (o: { bu?: { soLuong: number }[] }) => (o.bu ?? []).reduce((t, b) =
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     await khoiTao();
-    const kq = await yeuCau("sua_phieu");
+    const kq = await yeuCau("bu_hang");
     if ("res" in kq) return kq.res;
 
     const { id } = await params;
@@ -62,7 +62,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     await khoiTao();
-    const kq = await yeuCau("sua_phieu");
+    const kq = await yeuCau("bu_hang");
     if ("res" in kq) return kq.res;
 
     const { id } = await params;
@@ -121,7 +121,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     await khoiTao();
-    const kq = await yeuCau("sua_phieu");
+    const kq = await yeuCau("bu_hang");
     if ("res" in kq) return kq.res;
 
     const { id } = await params;

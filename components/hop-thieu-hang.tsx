@@ -19,15 +19,23 @@ export function HopThieuHang({
   phieu,
   dong,
   onLuu,
+  choPhepBu = true,
+  choPhepSuaThieu = true,
 }: {
   phieu: Order | null;
   dong: () => void;
   onLuu: (o: Order) => void;
+  /** Có quyền ghi nhận / sửa / xoá lần bù hàng hay không. */
+  choPhepBu?: boolean;
+  /** Có quyền ghi số lượng hàng còn thiếu hay không. */
+  choPhepSuaThieu?: boolean;
 }) {
   // Hộp thoại chỉ được dựng khi có phiếu (xem ManPhieuBan) và được key theo id
   // phiếu, nên state khởi tạo theo `phieu` là đủ; mở phiếu khác sẽ remount.
   const [cheDo, setCheDo] = useState<CheDo>(() =>
-    phieu?.items.some((i) => conThieu(i) > 0) ? "bu" : "thieu",
+    choPhepBu && (!choPhepSuaThieu || phieu?.items.some((i) => conThieu(i) > 0))
+      ? "bu"
+      : "thieu",
   );
   const [dsThieu, setDsThieu] = useState<Record<string, string>>(() =>
     phieu ? Object.fromEntries(phieu.items.map((i) => [i.productId, String(i.thieu ?? 0)])) : {},
@@ -169,13 +177,16 @@ export function HopThieuHang({
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
         e.preventDefault();
         if (dangLuu) return;
-        if (cheDo === "thieu") void luuThieu();
-        else void luuBu();
+        if (cheDo === "thieu") {
+          if (choPhepSuaThieu) void luuThieu();
+        } else if (choPhepBu) {
+          void luuBu();
+        }
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [phieu, cheDo, dangLuu, luuThieu, luuBu]);
+  }, [phieu, cheDo, dangLuu, luuThieu, luuBu, choPhepBu, choPhepSuaThieu]);
 
   if (!phieu) return null;
 
@@ -232,27 +243,29 @@ export function HopThieuHang({
           )}
         </div>
 
-        {/* Chọn chế độ */}
-        <div className="flex gap-1 rounded-sm border border-ke bg-giay p-1">
-          {(
-            [
-              ["thieu", "Ghi hàng thiếu"],
-              ["bu", "Bù hàng"],
-            ] as const
-          ).map(([k, nhan]) => (
-            <button
-              key={k}
-              onClick={() => setCheDo(k)}
-              className={`flex-1 rounded-sm px-3 py-1.5 font-mono text-[10.5px] tracking-[0.04em] uppercase transition ${
-                cheDo === k
-                  ? "bg-muc text-giay-cao"
-                  : "text-muc-nhat hover:bg-muc/5 hover:text-muc"
-              }`}
-            >
-              {nhan}
-            </button>
-          ))}
-        </div>
+        {/* Chọn chế độ — chỉ hiện khi có cả hai quyền */}
+        {choPhepBu && choPhepSuaThieu && (
+          <div className="flex gap-1 rounded-sm border border-ke bg-giay p-1">
+            {(
+              [
+                ["thieu", "Ghi hàng thiếu"],
+                ["bu", "Bù hàng"],
+              ] as const
+            ).map(([k, nhan]) => (
+              <button
+                key={k}
+                onClick={() => setCheDo(k)}
+                className={`flex-1 rounded-sm px-3 py-1.5 font-mono text-[10.5px] tracking-[0.04em] uppercase transition ${
+                  cheDo === k
+                    ? "bg-muc text-giay-cao"
+                    : "text-muc-nhat hover:bg-muc/5 hover:text-muc"
+                }`}
+              >
+                {nhan}
+              </button>
+            ))}
+          </div>
+        )}
 
         {cheDo === "thieu" && (
           <p className="text-[12px] text-muc-nhat">
@@ -449,37 +462,43 @@ export function HopThieuHang({
                       {b.ghiChu && <span className="text-muc-nhat">· {b.ghiChu}</span>}
                       <span className="ml-auto flex items-center gap-1.5">
                         {b.boi && <span className="text-[11px] text-muc-mo">bởi {b.boi}</span>}
-                        <Nut
-                          co="sm"
-                          kieu="mo"
-                          className="h-7 px-2 text-[11.5px]"
-                          onClick={() => moSuaLanBu(i.productId, idx, b)}
-                          disabled={dangXuLyLanBu || Boolean(dangSuaLanBu)}
-                          title="Sửa lần bù này"
-                        >
-                          <BieuTuong ten="sua" className="h-3.5 w-3.5" />
-                          Sửa
-                        </Nut>
-                        <Nut
-                          co="sm"
-                          kieu="mo"
-                          className="h-7 px-2 text-[11.5px] text-dau hover:bg-dau/6"
-                          onClick={() => void xoaLanBu(i, idx, b)}
-                          disabled={dangXuLyLanBu || Boolean(dangSuaLanBu)}
-                          title="Xoá lần bù này"
-                        >
-                          <BieuTuong ten="xoa" className="h-3.5 w-3.5" />
-                          Xoá
-                        </Nut>
+                        {choPhepBu && (
+                          <>
+                            <Nut
+                              co="sm"
+                              kieu="mo"
+                              className="h-7 px-2 text-[11.5px]"
+                              onClick={() => moSuaLanBu(i.productId, idx, b)}
+                              disabled={dangXuLyLanBu || Boolean(dangSuaLanBu)}
+                              title="Sửa lần bù này"
+                            >
+                              <BieuTuong ten="sua" className="h-3.5 w-3.5" />
+                              Sửa
+                            </Nut>
+                            <Nut
+                              co="sm"
+                              kieu="mo"
+                              className="h-7 px-2 text-[11.5px] text-dau hover:bg-dau/6"
+                              onClick={() => void xoaLanBu(i, idx, b)}
+                              disabled={dangXuLyLanBu || Boolean(dangSuaLanBu)}
+                              title="Xoá lần bù này"
+                            >
+                              <BieuTuong ten="xoa" className="h-3.5 w-3.5" />
+                              Xoá
+                            </Nut>
+                          </>
+                        )}
                       </span>
                     </div>
                   );
                 }),
               )}
             </div>
-            <p className="mt-1.5 text-[11px] text-muc-mo">
-              Bù nhầm thì bấm Sửa để chỉnh số lượng, ngày hoặc ghi chú; Xoá để trả phần hàng đó về mục còn thiếu.
-            </p>
+            {choPhepBu && (
+              <p className="mt-1.5 text-[11px] text-muc-mo">
+                Bù nhầm thì bấm Sửa để chỉnh số lượng, ngày hoặc ghi chú; Xoá để trả phần hàng đó về mục còn thiếu.
+              </p>
+            )}
           </div>
         )}
       </div>

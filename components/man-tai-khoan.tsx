@@ -39,8 +39,8 @@ const formTrong: FormTK = {
   hoTen: "",
   matKhau: "",
   // Mặc định là bộ quyền gọn của vai trò Thu ngân; các quyền nền như xem
-  // phiếu / xem can phạm được bật tự động khi lưu.
-  quyen: ["ban_hang", "sua_phieu"],
+  // phiếu / xem can phạm / xem hàng thiếu được bật tự động khi lưu.
+  quyen: ["ban_hang", "sua_phieu", "bu_hang"],
   dangHoatDong: true,
 };
 
@@ -85,8 +85,8 @@ function NhanVaiTro({ quyen, lon = false }: { quyen: Quyen[]; lon?: boolean }) {
 }
 
 /**
- * Quyền được cấp đọc gọn theo bốn nhóm, kèm số quyền từng nhóm — thay cho
- * mười một chip rải kín cột khiến bảng dài và khó so sánh giữa các tài khoản.
+ * Quyền được cấp đọc gọn theo từng nhóm, kèm số quyền mỗi nhóm — thay cho
+ * hàng chục chip rải kín cột khiến bảng dài và khó so sánh giữa các tài khoản.
  */
 function QuyenTheoNhom({ quyen }: { quyen: Quyen[] }) {
   const co = new Set(quyen);
