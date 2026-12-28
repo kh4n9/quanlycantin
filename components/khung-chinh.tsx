@@ -26,6 +26,7 @@ const ManBanHang = dynamic(() => import("./man-ban-hang").then((m) => m.ManBanHa
 const ManBaoCao = dynamic(() => import("./man-bao-cao").then((m) => m.ManBaoCao));
 const ManCaiDat = dynamic(() => import("./man-cai-dat").then((m) => m.ManCaiDat));
 const ManCanPham = dynamic(() => import("./man-can-pham").then((m) => m.ManCanPham));
+const ManHangThieu = dynamic(() => import("./man-hang-thieu").then((m) => m.ManHangThieu));
 const ManKiemPhieu = dynamic(() => import("./man-kiem-phieu").then((m) => m.ManKiemPhieu));
 const ManMatHang = dynamic(() => import("./man-mat-hang").then((m) => m.ManMatHang));
 const ManNhatKy = dynamic(() => import("./man-nhat-ky").then((m) => m.ManNhatKy));
@@ -37,6 +38,7 @@ const HopXemTruocPhieu = dynamic(() => import("./man-phieu-ban").then((m) => m.H
 type Khoa =
   | "ban"
   | "phieu"
+  | "hangthieu"
   | "kiem"
   | "phat"
   | "mathang"
@@ -71,6 +73,14 @@ const MUC: Muc[] = [
     tenNgan: "Phiếu",
     icon: "phieu",
     moTa: "Tra cứu, xem lại và in phiếu đã lập",
+    quyen: "xem_phieu",
+  },
+  {
+    khoa: "hangthieu",
+    nhan: "Hàng thiếu",
+    tenNgan: "Hàng thiếu",
+    icon: "canh",
+    moTa: "Theo dõi phiếu còn thiếu hàng, ghi bù và in danh sách cần phát",
     quyen: "xem_phieu",
   },
   {
@@ -490,6 +500,9 @@ export function KhungChinh({ nguoiDung }: { nguoiDung: NguoiDungCongKhai }) {
                 <div key={mucHienTai} className="mo-to">
                   {mucHienTai === "ban" && coQuyen("ban_hang") && <ManBanHang />}
                   {mucHienTai === "phieu" && coQuyen("xem_phieu") && <ManPhieuBan onSangBanHang={() => chonMuc("ban")} />}
+                  {mucHienTai === "hangthieu" && coQuyen("xem_phieu") && (
+                    <ManHangThieu onSangPhieu={() => chonMuc("phieu")} />
+                  )}
                   {mucHienTai === "kiem" && coQuyen("kiem_phieu") && <ManKiemPhieu />}
                   {mucHienTai === "phat" && coQuyen("phat_hang") && <ManPhatHang />}
                   {mucHienTai === "mathang" && coQuyen("quan_ly_mat_hang") && <ManMatHang />}
